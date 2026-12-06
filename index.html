@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="si">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' data: https://accounts.google.com https://sheets.googleapis.com https://www.googleapis.com; frame-src blob: https://accounts.google.com; object-src blob:; worker-src 'self'; base-uri 'none'; form-action 'self'"
+    />
+    <meta name="theme-color" content="#123f32" />
+    <meta
+      name="description"
+      content="eGrama — an offline field workspace for Grama Niladharis in Sri Lanka."
+    />
+    <link rel="icon" href="./assets/icon-192.png" />
+    <link rel="apple-touch-icon" href="./assets/icon-180.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="stylesheet" href="./style.css" />
+    <title>eGrama · Division workspace</title>
+  </head>
+  <body>
+    <div id="app">
+      <div class="lock-screen" role="status">
+        <img width="64" height="64" src="./assets/icon-192.png" alt="" />
+        <h1>eGrama</h1>
+        <p>වැඩබිම විවෘත වෙමින් පවතී · Opening workspace</p>
+      </div>
+    </div>
+    <dialog id="dialog"></dialog>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <noscript
+      >eGrama සඳහා JavaScript සක්‍රිය කරන්න. Enable JavaScript to use
+      eGrama.</noscript
+    >
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
