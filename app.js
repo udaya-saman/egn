@@ -55,7 +55,7 @@ try {
 }
 let exists = !!stored,
   drawer = false,
-  activeTab = "",
+  activeTab = location.hash === "#statistics/people" ? "people" : "",
   query = "",
   filter = "",
   selectedSubs = [],
@@ -65,7 +65,7 @@ let directory,
   installedPrompt,
   returnAction;
 const route = () => {
-  const k = location.hash.slice(1);
+  const k = location.hash.slice(1).split("/")[0];
   return Object.hasOwn(sections, k) ? k : "dashboard";
 };
 const badge = (name, tone = "sage", size = 23) =>
@@ -131,7 +131,7 @@ function dashboard() {
       .sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999"));
   const metrics = [
     [
-      "statistics",
+      "statistics/people",
       "users-round",
       "sage",
       db.state.people.length,
@@ -200,7 +200,7 @@ function stats() {
         )
           .map(
             ([group, items]) =>
-              `<section class="panel stat"><h3>${title(group)}</h3><dl>${items.map((l) => `<div><dt>${title(l)}</dt><dd>${esc(db.state.stats[en(l)] ?? "—")}${sub === "human" && items.length > 1 ? percentage(l, items) : ""}</dd></div>`).join("")}</dl></section>`,
+              `<section class="panel stat"><h3>${title(group)}</h3><dl>${items.map((l) => `<div><dt>${title(l)}</dt><dd>${esc(db.state.stats[en(l)] ?? "—")}${sub === "human" && ["Population by age", "Ethnicity", "Religion"].includes(en(group)) ? percentage(l, items) : ""}</dd></div>`).join("")}</dl></section>`,
           )
           .join("")}</div>`)
   );
@@ -422,7 +422,7 @@ function resetFilters() {
 }
 window.addEventListener("hashchange", () => {
   drawer = false;
-  activeTab = "";
+  activeTab = location.hash === "#statistics/people" ? "people" : "";
   resetFilters();
   loadFilters();
   if (modal.open) close();

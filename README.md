@@ -4,7 +4,7 @@ A Sinhala-first, installable field workspace for Grama Niladharis in Sri Lanka. 
 
 ## Run and deploy
 
-Serve the repository with `python3 -m http.server 3000` and open localhost on port 3000. GitHub Pages can serve the root of the main branch directly. All runtime paths are relative and navigation uses URL fragments. On Android use the browser's Install app command. On iOS use Safari → Share → Add to Home Screen. Allow the first online load to finish before working offline.
+Serve the repository with `python3 -m http.server 3000` and open localhost on port 3000. This repository publishes the root of the `gh-pages` branch. After verifying changes on `main`, fast-forward the release branch with `git push origin main:gh-pages`. All runtime paths are relative and navigation uses URL fragments. On Android use the browser's Install app command. On iOS use Safari → Share → Add to Home Screen. Allow the first online load to finish before working offline.
 
 ## Working with records
 
