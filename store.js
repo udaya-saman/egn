@@ -73,6 +73,7 @@ export const defaults = () => ({
   profile: {},
   stats: {},
   people: [],
+  requests: [],
   tasks: [],
   contacts: [],
   docs: [],
@@ -190,6 +191,8 @@ export async function unlockRaw(next, account, raw) {
   envelope = next;
   user = account;
   key = newKey;
+  // Earlier encrypted workspaces predate the service register.
+  value.requests ??= [];
   state = value;
 }
 export function lock() {

@@ -19,6 +19,7 @@ import {
 } from "./ui.js";
 import * as google from "./google.js";
 import { parseCSV } from "./registry.js";
+import { validRequest } from "./requests.js";
 import { exportReport } from "./reports.js";
 const choices = {
   theme: ["light|දීප්තිමත්", "dark|අඳුරු", "contrast|ඉහළ වෙනස"],
@@ -66,11 +67,12 @@ export function settingsPage() {
 export function helpPage() {
   return (
     heading("Help & about|උදවු සහ විස්තර") +
-    `<div class="settings-grid">${box("eGrama 1.0|eGrama 1.0", `<img width="56" height="56" class="app-icon" src="./assets/icon-192.png" alt=""><p>${title("An offline field workspace for Sri Lankan Grama Niladharis. Maintained at udaya-saman/egn.|ශ්‍රී ලංකාවේ ග්‍රාම නිලධාරීන් සඳහා නොබැඳි වැඩබිමකි. ව්‍යාපෘතිය udaya-saman/egn හි පවත්වාගෙන යයි.")}</p>${link(repo, "Project & maintainer|ව්‍යාපෘතිය සහ නඩත්තුකරු")} · ${link(repo + "/issues", "Feedback|අදහස් සහ යෝජනා")}<div class="actions">${btn("connect", "Google sign-in|Google වෙත පිවිසෙන්න", "globe")}${btn("drivebackup", "Drive backup|Drive උපස්ථය", "cloud-upload")}</div>`)}
+    `<div class="settings-grid">${box("eGrama 1.1|eGrama 1.1", `<img width="56" height="56" class="app-icon" src="./assets/icon-192.png" alt=""><p>${title("An offline field workspace for Sri Lankan Grama Niladharis. Maintained at udaya-saman/egn.|ශ්‍රී ලංකාවේ ග්‍රාම නිලධාරීන් සඳහා නොබැඳි වැඩබිමකි. ව්‍යාපෘතිය udaya-saman/egn හි පවත්වාගෙන යයි.")}</p>${link(repo, "Project & maintainer|ව්‍යාපෘතිය සහ නඩත්තුකරු")} · ${link(repo + "/issues", "Feedback|අදහස් සහ යෝජනා")}<div class="actions">${btn("connect", "Google sign-in|Google වෙත පිවිසෙන්න", "globe")}${btn("drivebackup", "Drive backup|Drive උපස්ථය", "cloud-upload")}</div>`)}
+ ${box("Duty guide|රාජකාරි මාර්ගෝපදේශය", btn("dutyguide", "Browse duties and official guidance|රාජකාරි හා නිල උපදෙස් බලන්න", "book-open"))}
  ${box("User guide|භාවිත මාර්ගෝපදේශය", `<ol><li>${title("Set up your division and create a local administrator password.|වසම සකසා දේශීය පරිපාලක මුරපදයක් සාදන්න.")}</li><li>${title("Open a module to enter local records, find people, attach PDFs or plan field visits.|දත්ත ඇතුළත් කිරීමට, පදිංචිකරුවන් සෙවීමට, PDF එක් කිරීමට හෝ චාරිකා සැලසුම් කිරීමට අදාළ අංශය විවෘත කරන්න.")}</li><li>${title("Use Settings to make encrypted backups and export reports.|සංකේතනය කළ උපස්ථ සහ වාර්තා සඳහා සැකසුම් භාවිත කරන්න.")}</li></ol>${btn("install", "Install eGrama|eGrama ස්ථාපනය", "download")}`)}
  ${box("Privacy & terms of use|පෞද්ගලිකත්වය හා භාවිත නියම", `<p>${title("Use records only within your official authority. Device records are encrypted. Clearing browser data removes your workspace. Keep an encrypted backup and its password separately.|ඔබට බලය ඇති නිල කටයුතු සඳහා පමණක් වාර්තා භාවිත කරන්න. උපාංගයේ වාර්තා සංකේතනය කර ඇත. බ්‍රවුසර දත්ත මැකීමෙන් වැඩබිම ඉවත් වේ. උපස්ථය සහ එහි මුරපදය වෙන වෙනම තබා ගන්න.")}</p><p>${title("Signing in to Google enables private Sheet reads and encrypted Drive backups. Exported reports contain readable personal data.|Google පිවිසුමෙන් පෞද්ගලික පත්‍ර කියවීම හා Drive උපස්ථ ලබා ගත හැක. අපනයනය කළ වාර්තාවල කියවිය හැකි පෞද්ගලික තොරතුරු අඩංගු වේ.")}</p>`)}
  ${box("Frequently asked questions|නිතර අසන ප්‍රශ්න", `<details><summary>${title("When do reminders run?|මතක් කිරීම් ක්‍රියාත්මක වන්නේ කවදාද?")}</summary><p>${title("Keep eGrama open and unlocked. A mobile browser can suspend background work. Missed reminders appear when you return.|eGrama විවෘතව තබන්න. ජංගම බ්‍රවුසරය පසුබිම් කටයුතු නවතා දැමිය හැක. අතපසු වූ මතක් කිරීම් නැවත පිවිසීමේදී පෙන්වයි.")}</p></details><details><summary>${title("Where do electoral records come from?|ඡන්ද හිමි දත්ත ලැබෙන්නේ කොහෙන්ද?")}</summary><p>${title("The division’s authorized private Sheet. Configure its ID, range and Google OAuth web client in Settings.|වසමට බලයලත් පෞද්ගලික Google පත්‍රයෙනි. සැකසුම් තුළ ID, පරාසය සහ OAuth වෙබ් සේවාලාභියා ඇතුළත් කරන්න.")}</p></details>`)}
- ${box("Sources & licenses|මූලාශ්‍ර හා බලපත්‍ර", `<p>Survey Department of Sri Lanka · OCHA / HDX, COD-AB v03. ${title("Directory adapted from the 2022 administrative boundaries.|නාමාවලිය 2022 පරිපාලන සීමා ඇසුරින් සකසා ඇත.")}</p>${link("https://data.humdata.org/dataset/cod-ab-lka", "Division directory")} · ${link("https://creativecommons.org/licenses/by/3.0/igo/", "CC BY 3.0 IGO")}<p>${link("./assets/Lucide-LICENSE.txt", "Lucide")} · ${link("./assets/AbhayaLibre-LICENSE.txt", "Abhaya Libre")} · ${link("./assets/DMSans-LICENSE.txt", "DM Sans")}</p>`)}</div>`
+ ${box("Sources & licenses|මූලාශ්‍ර හා බලපත්‍ර", `<p>Survey Department of Sri Lanka · OCHA / HDX, COD-AB v03. ${title("Directory adapted from the 2022 administrative boundaries.|නාමාවලිය 2022 පරිපාලන සීමා ඇසුරින් සකසා ඇත.")}</p>${link("https://data.humdata.org/dataset/cod-ab-lka", "Division directory")} · ${link("https://creativecommons.org/licenses/by/3.0/igo/", "CC BY 3.0 IGO")}<p>${link("./assets/Lucide-LICENSE.txt", "Lucide")} · ${link("./assets/NotoSansSinhala-LICENSE.txt", "Noto Sans Sinhala")} · ${link("./assets/AbhayaLibre-LICENSE.txt", "Abhaya Libre")} · ${link("./assets/DMSans-LICENSE.txt", "DM Sans")}</p>`)}</div>`
   );
 }
 const admin = () => {
@@ -218,6 +220,10 @@ function previewRestore(packet, render) {
     )
       throw Error(
         "Duplicate identifiers in backup|උපස්ථයේ හැඳුනුම් අංක නැවත යෙදී ඇත",
+      );
+    if (k === "requests" && v.some((r) => !validRequest(r)))
+      throw Error(
+        "Invalid service request in backup|උපස්ථයේ සේවා ඉල්ලීම වලංගු නොවේ",
       );
     const photos = k === "profile" ? [v] : Array.isArray(v) ? v : [];
     if (

@@ -1,5 +1,5 @@
 // Change the cache version whenever an app-shell asset changes.
-const cacheName = "egrama-field-v1-20261206b";
+const cacheName = "egrama-field-v1-20261207a";
 const shell = [
   "./",
   "./index.html",
@@ -8,14 +8,17 @@ const shell = [
   "./app.js",
   "./schema.js",
   "./registry.js",
+  "./requests.js",
   "./store.js",
   "./ui.js",
   "./settings.js",
   "./reports.js",
   "./google.js",
-  "./assets/landscape.webp",
+  "./assets/field-desk.webp",
   "./assets/divisions.json",
   "./assets/icons.svg",
+  "./assets/NotoSansSinhala.woff2",
+  "./assets/NotoSansSinhala-LICENSE.txt",
   "./assets/AbhayaLibre-SemiBold.ttf",
   "./assets/DMSans.ttf",
   "./assets/icon-180.png",

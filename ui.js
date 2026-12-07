@@ -59,14 +59,58 @@ export const localDay = (date = new Date()) =>
     month: "2-digit",
     day: "2-digit",
   }).format(date);
-export const dateText = (
+export function dateText(
   date,
   config = { day: "numeric", month: "short", year: "numeric" },
-) =>
-  new Intl.DateTimeFormat(lang === "en" ? "en-GB" : "si-LK", {
-    ...config,
+) {
+  const value = new Date(date),
+    opts = { ...config, timeZone: "Asia/Colombo" };
+  if (lang === "en" || Intl.DateTimeFormat.supportedLocalesOf(["si-LK"]).length)
+    return new Intl.DateTimeFormat(
+      lang === "en" ? "en-GB" : "si-LK",
+      opts,
+    ).format(value);
+  // Some mobile browsers ship without Sinhala Intl data.
+  const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: "Asia/Colombo",
-  }).format(new Date(date));
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    weekday: "short",
+  }).formatToParts(value);
+  const p = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  const months = [
+    "ජනවාරි",
+    "පෙබරවාරි",
+    "මාර්තු",
+    "අප්‍රේල්",
+    "මැයි",
+    "ජූනි",
+    "ජූලි",
+    "අගෝස්තු",
+    "සැප්තැම්බර්",
+    "ඔක්තෝබර්",
+    "නොවැම්බර්",
+    "දෙසැම්බර්",
+  ];
+  const weekdays = {
+    Mon: "සඳුදා",
+    Tue: "අඟහරුවාදා",
+    Wed: "බදාදා",
+    Thu: "බ්‍රහස්පතින්දා",
+    Fri: "සිකුරාදා",
+    Sat: "සෙනසුරාදා",
+    Sun: "ඉරිදා",
+  };
+  return [
+    config.year && p.year,
+    config.month && months[Number(p.month) - 1],
+    config.day && p.day,
+    config.weekday && weekdays[p.weekday],
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
 export const modal = document.querySelector("#dialog");
 let submitFn;
 export function close() {

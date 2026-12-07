@@ -1,3 +1,12 @@
+import {
+  requestForm,
+  requestDetail,
+  logActivity,
+  requestPage,
+  dutyGuide,
+  newRequest,
+  requestLabel,
+} from "./requests.js";
 import * as db from "./store.js";
 import {
   sections,
@@ -73,8 +82,9 @@ const badge = (name, tone = "sage", size = 23) =>
 const locationCaption = "Grama Niladhari workspace|ග්‍රාම නිලධාරී වැඩබිම";
 const hints = () =>
   `<datalist id="past-searches">${(db.state.prefs.searchHistory?.[filterKey()] || []).map((q) => `<option value="${esc(q)}"></option>`).join("")}</datalist>`;
-const openLink = (key, html, cls = "") =>
-  `<a href="#${key}" class="${cls}">${html}</a>`;
+const openLink = (key, html, cls = "", current = false) =>
+  `<a href="#${key}" class="${cls}" ${current ? 'aria-current="page"' : ""}>${html}</a>`;
+let queueMode = "due";
 const sectionKeys = [
   "statistics",
   "institutions",
@@ -88,6 +98,7 @@ const sectionNav = (k) =>
     k,
     `${icon(sections[k][0], 19)}<span>${title(sections[k][1])}</span>`,
     `nav-item ${route() === k ? "active" : ""}`,
+    route() === k,
   );
 const brand = () =>
   `<a class="brand" href="#dashboard"><img src="./assets/icon-192.png" alt=""><span>eGrama<small>DIVISION WORKSPACE</small></span></a>`;
@@ -97,6 +108,19 @@ smallScreen.addEventListener("change", () => {
   render();
 });
 document.addEventListener("keydown", (e) => {
+  if (
+    e.key === "/" &&
+    !modal.open &&
+    (!exists || db.user) &&
+    !e.ctrlKey &&
+    !e.metaKey &&
+    !e.altKey &&
+    !e.target.closest("input,select,textarea,[contenteditable=true]")
+  ) {
+    e.preventDefault();
+    finder();
+    return;
+  }
   if (e.key === "Escape" && drawer && !modal.open) {
     drawer = false;
     render();
@@ -110,63 +134,165 @@ document.addEventListener("click", (e) => {
   }
 });
 function nav() {
-  return `<aside id="navigation" ${smallScreen.matches && !drawer ? "inert" : ""} class="sidebar ${drawer ? "visible" : ""}">${brand()}<div class="nav-label">${title("Workspace|වැඩබිම")}</div>${sectionNav("dashboard")}<div class="nav-label divided">${title("Division management|වසම් කළමනාකරණය")}</div>${sectionKeys.map(sectionNav).join("")}<div class="nav-foot">${sectionNav("settings")}${sectionNav("help")}<button class="account" data-action="profile"><span class="avatar">${db.state.profile.photo ? `<img src="${esc(db.state.profile.photo)}" alt="">` : icon("user-round", 19)}</span><span><strong>${esc(db.state.profile.officer || t("Officer profile|නිලධාරී පැතිකඩ"))}</strong><small>${esc(db.state.profile.division || t("Set up division|වසම සකසන්න"))}</small></span>${icon("chevron-right", 15)}</button></div></aside>${drawer ? '<button class="shade" data-action="menu" aria-label="Close"></button>' : ""}`;
+  const group = (label, keys) =>
+    `<div class="nav-label">${title(label)}</div>${keys.map(sectionNav).join("")}`;
+  const account = db.state.profile;
+  return `<aside id="navigation" aria-label="${title("Navigation|සංචලනය")}" ${smallScreen.matches && !drawer ? "inert" : ""} class="sidebar ${drawer ? "visible" : ""}"><div class="rail-head">${brand()}${drawer ? btn("menu", "Close menu|මෙනුව වසන්න", "x", "icon-btn close-menu") : ""}</div>
+ ${group("Desk|රාජකාරි", ["dashboard", "requests", "tasks"])}
+ ${group("Division records|වසම් වාර්තා", ["statistics", "registry", "institutions", "contacts", "documents"])}
+ <div class="nav-foot">${sectionNav("settings")}${sectionNav("help")}
+ <button class="account" data-action="profile"><span class="avatar">${account.photo ? `<img src="${esc(account.photo)}" alt="">` : icon("user-round", 18)}</span><span><strong>${esc(account.officer || t("Officer profile|නිලධාරී පැතිකඩ"))}</strong><small>${esc(account.division || t("Set up division|වසම සකසන්න"))}</small></span>${icon("chevron-right", 15)}</button></div></aside>${drawer ? '<button class="shade" data-action="menu" aria-label="' + title("Close menu|මෙනුව වසන්න") + '"></button>' : ""}`;
+}
+function mobileNav() {
+  const links = [
+    ["dashboard", "layout-dashboard", "Desk|වැඩබිම"],
+    ["requests", "clipboard-list", "Requests|ඉල්ලීම්"],
+    ["tasks", "list-checks", "Tasks|කාර්යයන්"],
+  ];
+  return `<nav class="mobile-dock" ${drawer ? "inert" : ""} aria-label="${title("Quick navigation|ඉක්මන් සංචලනය")}">${links.map(([k, i, l]) => `<a href="#${k}" ${route() === k ? 'aria-current="page"' : ""}>${icon(i, 20)}<span>${title(l)}</span></a>`).join("")}<button data-action="menu" aria-expanded="${drawer}">${icon("menu", 20)}<span>${title("Menu|මෙනුව")}</span></button></nav>`;
 }
 function header() {
-  return `<header class="top"><div class="crumb"><button class="mobile icon-btn" data-action="menu" aria-controls="navigation" aria-expanded="${drawer}" aria-label="${title("Menu|මෙනුව")}">${icon("menu")}</button><span class="desk">${icon("panels-top-left", 18)}</span><span class="desk">${title("Workspace|වැඩබිම")}</span><span class="desk slash">/</span><strong>${title(sections[route()][1])}</strong></div><div class="header-actions"><button class="lang" data-action="lang" aria-label="Switch language">${icon("globe", 16)} ${lang === "si" ? "English" : "සිංහල"}</button><span class="divider"></span>${btn(db.user ? "lock" : "profile", db.user ? "Lock|අගුළු දමන්න" : "Profile|පැතිකඩ", db.user ? "lock-keyhole" : "user-round", "icon-btn circle")}</div></header>`;
+  return `<header class="top"><div class="crumb"><button class="mobile icon-btn" data-action="menu" aria-controls="navigation" aria-expanded="${drawer}" aria-label="${title("Menu|මෙනුව")}">${icon("menu")}</button><span class="desk">${icon("panels-top-left", 17)}</span><span class="desk">eGrama</span><span class="desk slash">/</span><strong>${title(sections[route()][1])}</strong></div><div class="header-actions">
+ <button class="finder" data-action="finder" aria-label="${title("Find a section|අංශයක් සොයන්න")}">${icon("search", 16)}<span>${title("Find a section|අංශයක් සොයන්න")}</span><kbd>/</kbd></button>
+ <button class="lang" data-action="lang" aria-label="Switch language">${icon("globe", 16)} ${lang === "si" ? "English" : "සිංහල"}</button>${btn(db.user ? "lock" : "profile", db.user ? "Lock|අගුළු දමන්න" : "Profile|පැතිකඩ", db.user ? "lock-keyhole" : "user-round", "icon-btn circle")}</div></header>`;
 }
-function taskList(rows) {
-  return rows
+function finder() {
+  const items = [
+    ...Object.entries(sections).map(([k, [i, l]]) => [k, i, l]),
+    ["statistics/people", "users-round", labels.people],
+  ];
+  show(
+    "Find a section|අංශයක් සොයන්න",
+    field(
+      "sectionQuery",
+      "Search in Sinhala or English|සිංහලෙන් හෝ ඉංග්‍රීසියෙන් සොයන්න",
+      "",
+      "search",
+      'autocomplete="off"',
+    ) + '<div class="find-results"></div>',
+  );
+  const el = modal.querySelector("[name=sectionQuery]"),
+    out = modal.querySelector(".find-results");
+  const search = () => {
+    const hits = items.filter(([, i, l]) =>
+      l.toLowerCase().includes(el.value.trim().toLowerCase()),
+    );
+    out.innerHTML =
+      hits
+        .map(([k, i, l]) =>
+          openLink(
+            k,
+            icon(i, 18) + title(l) + icon("arrow-right", 15),
+            "find-link",
+          ),
+        )
+        .join("") || `<p>${title("No matching sections|ගැළපෙන අංශ නොමැත")}</p>`;
+  };
+  out.onclick = (e) => {
+    if (e.target.closest("a")) close();
+  };
+  el.oninput = search;
+  search();
+  el.focus();
+}
+function workQueue(today) {
+  const entries = [
+    ...db.state.tasks
+      .filter((r) => r.status !== "Completed")
+      .map((r) => ({
+        name: r.name,
+        due: r.due,
+        action: "detail:tasks:" + r.id,
+        kind: "Task|කාර්යය",
+        icon: "list-checks",
+      })),
+    ...db.state.requests
+      .filter((r) => r.status !== "Closed")
+      .map((r) => ({
+        name: r.name,
+        due: r.due,
+        action: "requestdetail:" + r.id,
+        kind: requestLabel,
+        icon: "clipboard-list",
+      })),
+  ];
+  const due = entries.filter((r) => r.due && r.due <= today);
+  const shown = (queueMode === "due" ? due : entries).sort((a, b) =>
+    (a.due || "9999").localeCompare(b.due || "9999"),
+  );
+  return `<section class="panel desk-panel"><div class="desk-panel-head"><div>${icon("calendar-days", 20)}<h2>${title("Work queue|රාජකාරි ලැයිස්තුව")}</h2></div><div class="switcher">${[
+    ["due", "Due|නියමිත"],
+    ["all", "All open|විවෘත"],
+  ]
     .map(
-      (r) =>
-        `<button class="task-line" data-action="detail:tasks:${esc(r.id)}"><span class="task-dot ${r.status === "Completed" ? "done" : ""}"></span><span><strong>${esc(r.name)}</strong><small>${esc(r.due || "—")}</small></span><span class="push tag">${title(statuses.find((s) => en(s) === r.status))}</span></button>`,
+      ([v, l]) =>
+        `<button type="button" aria-pressed="${v === queueMode}" data-action="queue:${v}">${title(l)}</button>`,
     )
-    .join("");
+    .join("")}</div></div>
+ ${shown.length ? `<div class="queue-list">${shown.map((r) => `<button class="request-row" data-action="${esc(r.action)}"><span class="tile neutral">${icon(r.icon, 18)}</span><span><strong>${esc(r.name)}</strong><small>${title(r.kind)}</small></span><span class="queue-date ${r.due && r.due < today ? "late" : ""}">${r.due ? esc(dateText(r.due, { month: "short", day: "numeric" })) : title("Unscheduled|දිනයක් නැත")}</span></button>`).join("")}</div>` : `<div class="queue-empty"><span class="empty-mark">${icon("calendar-days", 23)}<i>${icon("check", 10)}</i></span><strong>${title(queueMode === "due" ? "Nothing due today|අදට නියමිත කටයුතු නොමැත" : "No open work|විවෘත කටයුතු නොමැත")}</strong><small>${title(queueMode === "due" ? "Tasks and request follow-ups appear here when due.|කාර්යයන් හා ඉල්ලීම් පසු විපරම් නියමිත විට මෙහි දිස් වේ." : "Add a task or record a service request.|කාර්යයක් හෝ සේවා ඉල්ලීමක් එක් කරන්න.")}</small></div>`}</section>`;
 }
 function dashboard() {
   const p = db.state.profile,
-    today = localDay(),
-    tasks = db.state.tasks
-      .filter((x) => x.status !== "Completed")
-      .sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999"));
+    today = localDay();
   const metrics = [
+    [
+      "requests",
+      "clipboard-list",
+      "sand",
+      db.state.requests.filter((r) => r.status !== "Closed").length,
+      "Open requests|විවෘත ඉල්ලීම්",
+    ],
+    [
+      "tasks/open",
+      "list-checks",
+      "sage",
+      db.state.tasks.filter((r) => r.status !== "Completed").length,
+      "Open tasks|විවෘත කාර්යයන්",
+    ],
     [
       "statistics/people",
       "users-round",
-      "sage",
+      "blue",
       db.state.people.length,
       "Residents|පදිංචිකරුවන්",
     ],
     [
-      "tasks",
-      "clipboard-list",
-      "sand",
-      tasks.length,
-      "Open tasks|ඉතිරි කාර්යයන්",
+      "documents",
+      "files",
+      "lilac",
+      db.state.docs.length,
+      "Saved documents|සුරැකි ලේඛන",
+    ],
+  ];
+  const quick = [
+    ["newrequest", "clipboard-list", newRequest, "sand"],
+    [
+      "add:tasks",
+      "calendar-days",
+      "Plan a task|කාර්යයක් සැලසුම් කරන්න",
+      "sage",
     ],
     [
-      "contacts",
-      "contact-round",
+      "add:people",
+      "user-round-plus",
+      "Add a resident|පදිංචිකරුවකු එක් කරන්න",
       "blue",
-      db.state.contacts.length,
-      "Contacts|සම්බන්ධතා",
     ],
-    ["documents", "files", "lilac", db.state.docs.length, "Documents|ලේඛන"],
   ];
-  return `<section class="page-heading"><div><div class="eyebrow"><span></span> ${title(locationCaption)}</div><h1>${title("Division overview|වසමේ දළ විශ්ලේෂණය")}</h1></div><div class="date">${icon("calendar-days", 16)}${esc(dateText(today, { weekday: "short", day: "numeric", month: "short", year: "numeric" }))}</div></section>
- <section class="hero"><div class="hero-copy"><div class="hero-label">${icon("map-pin", 15)} ${title("DIVISION PROFILE|වසම් පැතිකඩ")}</div><h2>${p.division ? esc(p.division) : title("Welcome to eGrama|eGrama වෙත සාදරයෙන් පිළිගනිමු")}</h2><p>${p.division ? esc([p.officer, p.secretariat, p.district].filter(Boolean).join(" · ")) : title("Set up your division to begin managing your fieldwork.|ඔබගේ රාජකාරි ආරම්භ කිරීමට වසම් පැතිකඩ සකසන්න.")}</p>${btn("profile", p.division ? "View profile|පැතිකඩ බලන්න" : "Set up division|වසම සකසන්න", "", "hero-btn").replace("</button>", icon("arrow-right", 16) + "</button>")}</div></section>
- <div class="metrics">${metrics.map(([k, i, c, n, l]) => openLink(k, `${badge(i, c, 20)}<span><b>${n.toLocaleString()}</b><small>${title(l)}</small></span>`, "metric")).join("")}</div>
- <div class="section-heading"><h2>${title("Workspace modules|වැඩබිම් අංශ")}</h2><span class="hairline"></span></div><div class="module-grid">${sectionKeys
+  return `<div class="desk-title"><h1>${title("Field desk|රාජකාරි වැඩබිම")}</h1><span class="date">${icon("calendar-days", 16)}${esc(dateText(today, { weekday: "long", day: "numeric", month: "short", year: "numeric" }))}</span></div>
+ <section class="hero"><div class="hero-copy"><div class="hero-label">${icon("map-pin", 14)} ${esc(p.district || t("Sri Lanka|ශ්‍රී ලංකාව"))}</div><h2>${esc(p.division || t("Welcome to eGrama|eGrama වෙත සාදරයෙන් පිළිගනිමු"))}</h2><p>${p.division ? esc([p.officer, p.secretariat].filter(Boolean).join(" · ")) : title("Set up your division to start recording requests and planning visits.|ඉල්ලීම් සටහන් කිරීමට සහ චාරිකා සැලසුම් කිරීමට ඔබේ වසම සකසන්න.")}</p>${btn("profile", p.division ? "Division profile|වසම් පැතිකඩ" : "Set up division|වසම සකසන්න", "", "hero-btn").replace("</button>", icon("arrow-right", 16) + "</button>")}</div></section>
+ <div class="metrics desk-metrics">${metrics.map(([k, i, c, n, l]) => openLink(k, `<span class="metric-details"><small>${title(l)}</small><b>${n.toLocaleString()}</b></span>${badge(i, c, 21)}`, "metric")).join("")}</div>
+ <div class="desk-columns">${workQueue(today)}<section class="panel desk-panel quick-panel"><div class="desk-panel-head"><div>${icon("circle-plus", 19)}<h2>${title("Quick actions|ඉක්මන් ක්‍රියා")}</h2></div></div>${quick.map(([a, i, l, c]) => `<button class="quick-row" data-action="${a}">${badge(i, c, 17)}<b>${title(l)}</b>${icon("arrow-up-right", 15)}</button>`).join("")}</section></div>
+ <div class="section-heading"><h2>${title("Division records|වසම් වාර්තා")}</h2><span class="hairline"></span></div><div class="module-grid">${sectionKeys
    .map((k) => {
      const [i, l, d, c] = sections[k];
      return openLink(
        k,
-       `<span class="module-top">${badge(i, c, 23)}${icon("arrow-up-right", 16)}</span><h3>${title(l)}</h3><p>${title(d)}</p>`,
+       `${badge(i, c, 20)}<span><h3>${title(l)}</h3><p>${title(d)}</p></span>${icon("chevron-right", 16)}`,
        "module",
      );
    })
-   .join("")}</div>
- <div class="section-heading"><h2>${title("Upcoming tasks|ඉදිරි කාර්යයන්")}</h2><span class="hairline"></span>${openLink("tasks", title("View all|සියල්ල බලන්න") + " " + icon("arrow-right", 15), "text-link")}</div><div class="panel">${tasks.length ? taskList(tasks.slice(0, 4)) : `<div class="inline-empty">${badge("list-checks", "sage")}<div><strong>${title("No upcoming tasks|ඉදිරි කාර්යයන් නොමැත")}</strong><small>${title("Schedule a visit or add a follow-up.|ක්ෂේත්‍ර චාරිකාවක් හෝ පසු විපරමක් එක් කරන්න.")}</small></div>${btn("add:tasks", "Add task|කාර්යයක් එක් කරන්න", "plus", "secondary push")}</div>`}</div>`;
+   .join("")}</div>`;
 }
 const heading = (k, action = "") =>
   `<div class="page-heading"><div class="min"><div class="eyebrow"><span></span> ${title(locationCaption)}</div><h1>${title(sections[k][1])}</h1><p>${title(sections[k][2] || "")}</p></div>${action}</div>`;
@@ -249,7 +375,7 @@ function records(k, nested = false) {
     institutions: instTypes,
   };
   const add = btn("add:" + k, addLabels[k], "plus", "primary");
-  const toolbar = `<div class="toolbar searchbar"><label class="search">${icon("search", 18)}<input type="search" id="search" list="past-searches" aria-label="${title("Search|සොයන්න")}" placeholder="${title(k === "people" ? "Search name, NIC or phone|නම, හැඳුනුම්පත් හෝ දුරකථන අංකය සොයන්න" : "Search records|වාර්තා සොයන්න")}" value="${esc(query)}"></label>${picks[k] ? `<select id="filter" aria-label="${title("Filter|පෙරහන")}"><option value="">${title("All categories|සියලු කාණ්ඩ")}</option>${options(picks[k], filter)}</select>` : ""}${nested ? add : ""}</div>`;
+  const toolbar = `<div class="toolbar searchbar"><label class="search">${icon("search", 18)}<input type="search" id="search" list="past-searches" aria-label="${title("Search|සොයන්න")}" placeholder="${title(k === "people" ? "Search name, NIC, phone or household|නම, හැඳුනුම්පත, දුරකථනය හෝ ගෘහ ඒකකය සොයන්න" : "Search records|වාර්තා සොයන්න")}" value="${esc(query)}"></label>${picks[k] ? `<select id="filter" aria-label="${title("Filter|පෙරහන")}"><option value="">${title("All categories|සියලු කාණ්ඩ")}</option>${k === "tasks" ? `<option value="open" ${filter === "open" ? "selected" : ""}>${title("All open tasks|සියලු විවෘත කාර්යයන්")}</option>` : ""}${options(picks[k], filter)}</select>` : ""}${nested ? add : ""}</div>`;
   return (
     (nested ? "" : heading(k, add)) +
     toolbar +
@@ -266,7 +392,10 @@ function results(k) {
   const q = query.trim().toLowerCase(),
     rows = db.state[collection(k)].filter(
       (r) =>
-        (!filter || (k === "tasks" ? r.status : r.category) === filter) &&
+        (!filter ||
+          (k === "tasks" && filter === "open"
+            ? r.status !== "Completed"
+            : (k === "tasks" ? r.status : r.category) === filter)) &&
         (!q ||
           [
             "name",
@@ -274,6 +403,7 @@ function results(k) {
             "nic",
             "phone",
             "address",
+            "household",
             "description",
             "division",
             "department",
@@ -401,6 +531,7 @@ export function render() {
   const view = () =>
     ({
       dashboard,
+      requests: () => requestPage(query, filter, limit),
       statistics: stats,
       institutions: institution,
       contacts: () => records("contacts"),
@@ -412,7 +543,7 @@ export function render() {
     })[k]();
   home.innerHTML =
     nav() +
-    `<div class="shell">${header()}<main>${view()}</main><footer class="app-foot"><span>eGrama</span> · ${title("Division workspace|වසම් වැඩබිම")}<span class="push">${icon("hard-drive", 13)} ${title("On-device storage|උපාංගයේ ගබඩාව")}</span></footer></div>`;
+    `<div class="shell" ${drawer ? "inert" : ""}>${header()}<main tabindex="-1">${view()}</main><footer class="app-foot"><span>eGrama</span> · ${title("Division workspace|වසම් වැඩබිම")}<span class="push">${icon("hard-drive", 13)} ${title("On-device storage|උපාංගයේ ගබඩාව")}</span></footer></div>${mobileNav()}`;
 }
 function resetFilters() {
   query = "";
@@ -427,12 +558,18 @@ window.addEventListener("hashchange", () => {
   loadFilters();
   if (modal.open) close();
   render();
+  home.querySelector("main")?.focus({ preventScroll: true });
   window.scrollTo(0, 0);
 });
 function filterKey() {
   return route() + "-" + (activeTab || "main");
 }
 function loadFilters() {
+  if (location.hash === "#tasks/open") {
+    filter = "open";
+    selectedSubs = [];
+    return;
+  }
   const saved = db.state.prefs.filters?.[filterKey()] || {};
   filter = saved.filter || "";
   selectedSubs = saved.subsidies || [];
@@ -445,6 +582,13 @@ async function saveFilters() {
     s.prefs.filters = { ...s.prefs.filters, [key]: value };
   });
 }
+document.addEventListener("compositionend", (e) => {
+  if (e.target.id === "search") {
+    query = e.target.value;
+    limit = 50;
+    refreshSearch();
+  }
+});
 function refreshSearch() {
   const el = document.querySelector("#search"),
     pos = el?.selectionStart;
@@ -456,7 +600,7 @@ function refreshSearch() {
   }
 }
 document.addEventListener("input", (e) => {
-  if (e.target.id === "search") {
+  if (e.target.id === "search" && !e.isComposing) {
     query = e.target.value;
     limit = 50;
     refreshSearch();
@@ -480,6 +624,8 @@ document.addEventListener("keydown", (e) => {
 });
 document.addEventListener("change", (e) => {
   if (e.target.id === "filter") {
+    if (location.hash === "#tasks/open")
+      history.replaceState(null, "", "#tasks");
     filter = e.target.value;
     limit = 50;
     saveFilters().catch(fail);
@@ -723,6 +869,7 @@ const names = {
   phone: "Phone|දුරකථනය",
   email: "Email|විද්‍යුත් තැපෑල",
   address: "Address|ලිපිනය",
+  household: "Household reference|ගෘහ ඒකක යොමු අංකය",
   nic: "National identity number|ජාතික හැඳුනුම්පත් අංකය",
   gender: "Gender|ස්ත්‍රී පුරුෂ භාවය",
   birth: "Date of birth|උපන් දිනය",
@@ -760,6 +907,7 @@ function recordForm(k, id) {
         "Female|ස්ත්‍රී",
         "Other|වෙනත්",
       ]) +
+      f("household") +
       f("address", "textarea") +
       `<fieldset><legend>${title(names.subsidies)}</legend>${checks("subsidies", subsidies, old.subsidies)}</fieldset>`,
     contacts: () =>
@@ -880,7 +1028,7 @@ function detail(k, id) {
   );
   show(
     labels[k],
-    `<h2 class="record-name">${esc(r.name)}</h2>${r.photo ? `<img class="portrait" src="${esc(r.photo)}" alt="">` : ""}<dl class="details">${items.map(([key, v]) => `<div><dt>${title(names[key])}</dt><dd>${esc(Array.isArray(v) ? v.map(translate).join(", ") : ["gender", "category", "status", "priority"].includes(key) ? translate(v) : v)}</dd></div>`).join("")}</dl><div class="actions">${btn("edit:" + k + ":" + id, "Edit|සංස්කරණය", "pencil")}${btn("remove:" + k + ":" + id, "Delete|මකන්න", "trash-2", "danger")}${k === "documents" ? btn("pdf:" + id, "Open PDF|PDF විවෘත කරන්න", "file-text", "primary") : ""}${k === "tasks" && r.status !== "Completed" ? btn("done:" + id, "Mark complete|සම්පූර්ණ ලෙස සලකුණු කරන්න", "check", "primary") : ""}${k === "contacts" ? `<a class="primary" href="tel:${esc(r.phone.replace(/[^+0-9]/g, ""))}">${icon("phone", 16)}${title("Call|අමතන්න")}</a>` : ""}</div>`,
+    `<h2 class="record-name">${esc(r.name)}</h2>${r.photo ? `<img class="portrait" src="${esc(r.photo)}" alt="">` : ""}<dl class="details">${items.map(([key, v]) => `<div><dt>${title(names[key])}</dt><dd>${esc(Array.isArray(v) ? v.map(translate).join(", ") : ["gender", "category", "status", "priority"].includes(key) ? translate(v) : v)}</dd></div>`).join("")}</dl><div class="actions">${btn("edit:" + k + ":" + id, "Edit|සංස්කරණය", "pencil")}${btn("remove:" + k + ":" + id, "Delete|මකන්න", "trash-2", "danger")}${k === "people" ? btn("newrequest:" + id, newRequest, "clipboard-list", "primary") : ""}${k === "documents" ? btn("pdf:" + id, "Open PDF|PDF විවෘත කරන්න", "file-text", "primary") : ""}${k === "tasks" && r.status !== "Completed" ? btn("done:" + id, "Mark complete|සම්පූර්ණ ලෙස සලකුණු කරන්න", "check", "primary") : ""}${k === "contacts" ? `<a class="primary" href="tel:${esc(r.phone.replace(/[^+0-9]/g, ""))}">${icon("phone", 16)}${title("Call|අමතන්න")}</a>` : ""}</div>`,
   );
 }
 function editStats(group) {
@@ -947,9 +1095,23 @@ async function dispatch(action) {
     setLang(lang === "si" ? "en" : "si");
     return render();
   }
+  if (cmd === "finder") return finder();
+  if (cmd === "dutyguide") return dutyGuide();
+  if (cmd === "queue") {
+    queueMode = k;
+    return render();
+  }
+  if (cmd === "reqfilter") {
+    filter = k;
+    limit = 50;
+    saveFilters().catch(fail);
+    return render();
+  }
   if (cmd === "menu") {
     drawer = !drawer;
-    return render();
+    render();
+    document.querySelector(drawer ? ".close-menu" : ".mobile")?.focus();
+    return;
   }
   if (cmd === "login") return login();
   if (cmd === "biologin") {
@@ -997,6 +1159,10 @@ async function dispatch(action) {
     returnAction = action;
     return exists ? login() : editProfile();
   }
+  if (cmd === "newrequest") return requestForm(null, k, render);
+  if (cmd === "requestedit") return requestForm(k, null, render);
+  if (cmd === "requestdetail") return requestDetail(k);
+  if (cmd === "log") return logActivity(k, render);
   if (cmd === "lock") return lockApp();
   if (cmd === "editprofile") return editProfile();
   if (cmd === "editstats") return editStats(k);

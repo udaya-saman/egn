@@ -6,6 +6,24 @@ A Sinhala-first, installable field workspace for Grama Niladharis in Sri Lanka. 
 
 Serve the repository with `python3 -m http.server 3000` and open localhost on port 3000. This repository publishes the root of the `gh-pages` branch. After verifying changes on `main`, fast-forward the release branch with `git push origin main:gh-pages`. All runtime paths are relative and navigation uses URL fragments. On Android use the browser's Install app command. On iOS use Safari → Share → Add to Home Screen. Allow the first online load to finish before working offline.
 
+## Field desk and service requests
+
+The Field desk brings due tasks and service follow-ups into one queue, using the Sri Lankan calendar date. Use the bottom navigation on a phone, or press **/** to find a section by its English or Sinhala name.
+
+Create a service request from the desk or an existing resident. Record the date received, applicant or project, site, office reference and follow-up date. Each entry has its own local tracking number. Record visits, findings, referrals, receiving offices and outcomes in its dated history. A backdated activity preserves the current stage and follow-up. Closing a request removes it from the open queue. The new register participates in encrypted local and Drive backups, selective restore and report exports. Older workspaces open with an empty request register.
+
+The in-app **Duty guide** contains bilingual summaries and links to official sources. Its workflows support local tracking. Formal certificates, legal registration and agency decisions follow the responsible office’s procedure.
+
+| Workflow | Official basis |
+| --- | --- |
+| Residence and dependent confirmation for attestation | [Ministry of Foreign Affairs – GN certificates and DS 4](https://www.mfa.gov.lk/grama-niladari-certificates) |
+| Home birth and home death notifications | [Registrar General – home births and B23](https://www.rgd.gov.lk/web/index.php/en/component/content/article/birth-registration?Itemid=135&catid=10%3Abirth) and [home deaths and B24](https://www.rgd.gov.lk/web/index.php?Itemid=244&id=46&lang=en&option=com_content&view=article) |
+| NIC applications using the GN certification route | [Department for Registration of Persons – certifying officers and countersignature](https://drp.gov.lk/en/normal.php) |
+| Household electoral enumeration | [Election Commission – registration process](https://elections.gov.lk/en/voters/voters_registration_process_E.html) |
+| Civil administration, welfare referrals and development monitoring | [Sri Lanka Grama Niladhari Service Minute, section 4](https://documents.gov.lk/view/extra-gazettes/2024/8/2395-49_E.pdf#page=2) |
+| Income recommendations and state land site reports | [Nawagaththegama DS citizen charter](https://www.nawagaththegama.ds.gov.lk/index.php/en/) and [Western Province Land Commissioner’s FAQ](https://landdept.wp.gov.lk/en/faq/). Confirm the local procedure for the request. |
+| Disaster relief referrals | [National Disaster Relief Services Centre – official application forms](https://www.ndrsc.gov.lk/web/index.php?id=5&lang=en&option=com_phocadownload&view=category) |
+
 ## Working with records
 
 * Enter household, age, sex, ethnicity, religion, housing, employment, land and welfare statistics. An em dash means a figure has not been entered. Resident records are maintained separately from reported aggregates and the electoral list.
@@ -44,9 +62,10 @@ Run the directory and electoral parser checks with Node 22 or later.
 node --test tests/registry.test.mjs
 ```
 
-The two browser suites use disposable Chromium contexts and synthetic records. Install Python Playwright and ReportLab in a development environment and make Chromium available. Start the local HTTP server, then run the suites. Set `EGRAMA_TEST_URL` when testing a subdirectory deployment. Google provider responses in the second suite are simulated.
+The browser suites use disposable Chromium contexts and synthetic records. Install Python Playwright and ReportLab in a development environment and make Chromium available. Start the local HTTP server, then run the suites. Set `EGRAMA_TEST_URL` when testing a subdirectory deployment. Google provider responses in the second suite are simulated.
 
 ```sh
 python tests/field_workflows.py
 python tests/sync_and_access.py
+python tests/service_requests.py
 ```

@@ -1,6 +1,12 @@
 // Bilingual labels share stable English identifiers in stored records and exports.
 export const sections = {
-  dashboard: ["layout-dashboard", "Overview|දළ විශ්ලේෂණය"],
+  dashboard: ["layout-dashboard", "Field desk|රාජකාරි වැඩබිම"],
+  requests: [
+    "clipboard-list",
+    "Service requests|සේවා ඉල්ලීම්",
+    "Intake, field visits and referrals|ඉල්ලීම්, ක්ෂේත්‍ර චාරිකා සහ යොමු කිරීම්",
+    "sage",
+  ],
   statistics: [
     "chart-no-axes-column-increasing",
     "Division statistics|වසමේ සංඛ්‍යාලේඛන",
@@ -179,6 +185,7 @@ export const collections = [
   "people",
   "contacts",
   "tasks",
+  "requests",
   "documents",
   "institutions",
   "registry",
@@ -190,6 +197,7 @@ export const labels = {
   people: "Resident register|පදිංචිකරුවන්ගේ ලේඛනය",
   contacts: sections.contacts[1],
   tasks: sections.tasks[1],
+  requests: sections.requests[1],
   documents: sections.documents[1],
   institutions: sections.institutions[1],
   registry: sections.registry[1],

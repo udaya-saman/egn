@@ -18,6 +18,43 @@ function reportRows(k) {
       ["Field", "Value"],
       ...Object.entries(value).filter(([key]) => !excluded.has(key)),
     ];
+  if (k === "requests") {
+    const headings = [
+      "Local reference",
+      "Applicant / household / project",
+      "Service",
+      "Received",
+      "Event date",
+      "Stage",
+      "Follow-up",
+      "Site",
+      "Office reference",
+      "Details",
+      "Activity history",
+    ];
+    return [
+      headings,
+      ...value.map((r) => [
+        r.reference,
+        r.name,
+        r.category,
+        r.received,
+        r.occurred || "",
+        r.status,
+        r.due,
+        r.location,
+        r.officeRef,
+        r.description,
+        r.activity
+          .map((a) =>
+            [a.date, a.type, a.status, a.by, a.location, a.office, a.note]
+              .filter(Boolean)
+              .join(" · "),
+          )
+          .join("\n"),
+      ]),
+    ];
+  }
   const keys = [...new Set(value.flatMap(Object.keys))].filter(
     (key) => !excluded.has(key),
   );
