@@ -378,25 +378,25 @@ export function logActivity(id, render) {
   form.elements.date.onchange = fields;
   fields();
 }
-export function requestPage(query, filter, limit) {
+const groups = [
+  ["", "Open|විවෘත"],
+  ["due", "Follow-up due|පසු විපරමට නියමිත"],
+  ["closed", "Closed|අවසන්"],
+  ["all", "All requests|සියලු ඉල්ලීම්"],
+];
+const matches = (r, g, today) =>
+  g === "all" ||
+  (g === "closed"
+    ? r.status === "Closed"
+    : r.status !== "Closed" && (g !== "due" || (r.due && r.due <= today)));
+export function requestResults(query, filter, limit) {
   const today = localDay(),
     q = query.trim().toLowerCase(),
     all = db.state.requests;
-  const groups = [
-    ["", "Open|විවෘත"],
-    ["due", "Follow-up due|පසු විපරමට නියමිත"],
-    ["closed", "Closed|අවසන්"],
-    ["all", "All requests|සියලු ඉල්ලීම්"],
-  ];
-  const matches = (r, g) =>
-    g === "all" ||
-    (g === "closed"
-      ? r.status === "Closed"
-      : r.status !== "Closed" && (g !== "due" || (r.due && r.due <= today)));
   const rows = all
     .filter(
       (r) =>
-        matches(r, filter) &&
+        matches(r, filter, today) &&
         [
           r.name,
           r.reference,
@@ -411,19 +411,25 @@ export function requestPage(query, filter, limit) {
         (a.due || "9999").localeCompare(b.due || "9999") ||
         b.received.localeCompare(a.received),
     );
-  return `<div class="page-heading"><div><h1>${title(requestLabel)}</h1><p>${title("Track intake, visits and referrals for your division.|වසමේ ඉල්ලීම්, ක්ෂේත්‍ර චාරිකා හා යොමු කිරීම් සටහන් කරන්න.")}</p></div>${btn("newrequest", newRequest, "plus", "primary")}</div><div class="panel request-panel"><div class="request-filters">${groups.map(([v, l]) => `<button type="button" data-action="reqfilter:${v}" aria-pressed="${filter === v}">${title(l)} <b>${all.filter((r) => matches(r, v)).length}</b></button>`).join("")}</div>
+  return `${
+    rows.length
+      ? rows
+          .slice(0, limit)
+          .map(
+            (r) =>
+              `<button class="request-row" data-action="requestdetail:${esc(r.id)}"><span class="tile sage">${icon("clipboard-list", 20)}</span><span class="min"><small>${esc(r.reference)}</small><strong>${esc(r.name)}</strong><small>${title(serviceLabel(r.category))}</small></span><span class="request-meta">${statusTag(r)}${r.due ? `<small>${esc(dateText(r.due))}</small>` : ""}</span>${icon("chevron-right", 16)}</button>`,
+          )
+          .join("")
+      : `<div class="queue-empty">${icon("inbox", 26)}<strong>${title(all.length ? "No matching requests|ගැළපෙන ඉල්ලීම් නොමැත" : "Your request register is ready|ඉල්ලීම් ලේඛනය සූදානම්")}</strong><small>${title(all.length ? "Change the filter or search term.|පෙරහන හෝ සෙවුම් පදය වෙනස් කරන්න." : "Create a request when an applicant or field inquiry arrives.|අයදුම්කරුවකු පැමිණි විට හෝ ක්ෂේත්‍ර විමසීමක් ලැබුණු විට ඉල්ලීමක් සාදන්න.")}</small></div>`
+  }${rows.length > limit ? btn("more", "Show more|තවත් බලන්න") : ""}`;
+}
+
+export function requestPage(query, filter, limit) {
+  const all = db.state.requests,
+    today = localDay();
+  return `<div class="page-heading"><div><h1>${title(requestLabel)}</h1><p>${title("Track intake, visits and referrals for your division.|වසමේ ඉල්ලීම්, ක්ෂේත්‍ර චාරිකා හා යොමු කිරීම් සටහන් කරන්න.")}</p></div>${btn("newrequest", newRequest, "plus", "primary")}</div><div class="panel request-panel"><div class="request-filters">${groups.map(([v, l]) => `<button type="button" data-action="reqfilter:${v}" aria-pressed="${filter === v}">${title(l)} <b>${all.filter((r) => matches(r, v, today)).length}</b></button>`).join("")}</div>
  <div class="toolbar"><label class="search">${icon("search", 17)}<input type="search" id="search" value="${esc(query)}" aria-label="${title("Find a request|ඉල්ලීමක් සොයන්න")}" placeholder="${title("Search name, service or reference|නම, සේවාව හෝ අංකය සොයන්න")}"></label>${btn("dutyguide", heading, "book-open")}</div>
- ${
-   rows.length
-     ? rows
-         .slice(0, limit)
-         .map(
-           (r) =>
-             `<button class="request-row" data-action="requestdetail:${esc(r.id)}"><span class="tile sage">${icon("clipboard-list", 20)}</span><span class="min"><small>${esc(r.reference)}</small><strong>${esc(r.name)}</strong><small>${title(serviceLabel(r.category))}</small></span><span class="request-meta">${statusTag(r)}${r.due ? `<small>${esc(dateText(r.due))}</small>` : ""}</span>${icon("chevron-right", 16)}</button>`,
-         )
-         .join("")
-     : `<div class="queue-empty">${icon("inbox", 26)}<strong>${title(all.length ? "No matching requests|ගැළපෙන ඉල්ලීම් නොමැත" : "Your request register is ready|ඉල්ලීම් ලේඛනය සූදානම්")}</strong><small>${title(all.length ? "Change the filter or search term.|පෙරහන හෝ සෙවුම් පදය වෙනස් කරන්න." : "Create a request when an applicant or field inquiry arrives.|අයදුම්කරුවකු පැමිණි විට හෝ ක්ෂේත්‍ර විමසීමක් ලැබුණු විට ඉල්ලීමක් සාදන්න.")}</small></div>`
- }${rows.length > limit ? btn("more", "Show more|තවත් බලන්න") : ""}</div>`;
+<div id="results">${requestResults(query, filter, limit)}</div></div>`;
 }
 export function validRequest(r) {
   const date = (v) =>

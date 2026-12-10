@@ -33,6 +33,7 @@ test("an office can disambiguate repeated local numbers with P-codes", () => {
     ["electorID", "fullName", "divisionNumber", "pcode"],
     ["1", "Selected", "123", "LK01"],
     ["2", "Other", "123", "LK02"],
+    ["3", "Unassigned code", "123", ""],
   ];
   assert.deepEqual(
     parseRows(values, "123", "LK01").map((r) => r.fullname),

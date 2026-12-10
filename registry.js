@@ -59,7 +59,7 @@ export function parseRows(values, division, pcode) {
     );
     if (
       row.divisionnumber !== division ||
-      (pcode && row.pcode && pcode !== row.pcode)
+      (pcode && headers.includes("pcode") && pcode !== row.pcode)
     )
       continue;
     if (!row.electorid || !row.fullname || ids.has(row.electorid))

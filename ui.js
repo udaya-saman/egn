@@ -52,19 +52,25 @@ export const checks = (name, choices, selected = []) =>
         `<label class="check"><input type="checkbox" name="${esc(name)}" value="${esc(en(v))}" ${selected.includes(en(v)) ? "checked" : ""}> ${title(v)}</label>`,
     )
     .join("");
-export const localDay = (date = new Date()) =>
-  new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Colombo",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(date);
+const colomboCalendar = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Colombo",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+export function localDay(date = new Date()) {
+  const parts = Object.fromEntries(
+    colomboCalendar.formatToParts(date).map((p) => [p.type, p.value]),
+  );
+  return [parts.year, parts.month, parts.day].join("-");
+}
 export function dateText(
   date,
   config = { day: "numeric", month: "short", year: "numeric" },
 ) {
   const value = new Date(date),
     opts = { ...config, timeZone: "Asia/Colombo" };
+  if (!Number.isFinite(value.getTime())) return "—";
   if (lang === "en" || Intl.DateTimeFormat.supportedLocalesOf(["si-LK"]).length)
     return new Intl.DateTimeFormat(
       lang === "en" ? "en-GB" : "si-LK",
@@ -125,7 +131,7 @@ export function show(
   actionLabel = "Save changes|වෙනස්කම් සුරකින්න",
 ) {
   if (modal.open) close();
-  modal.innerHTML = `<form><div class="dialog-top"><h2>${title(label)}</h2>${btn("close", "Close|වසන්න", "x", "icon-btn close", 'aria-label="' + title("Close|වසන්න") + '"')}</div><div class="dialog-body">${body}</div><p class="error" role="alert"></p>${save ? `<footer>${btn("close", "Cancel|අවලංගු කරන්න")}<button type="submit" class="primary">${title(actionLabel)} ${icon("arrow-right", 16)}</button></footer>` : ""}</form>`;
+  modal.innerHTML = `<form><div class="dialog-top"><h2 id="dialog-title">${title(label)}</h2>${btn("close", "Close|වසන්න", "x", "icon-btn close", 'aria-label="' + title("Close|වසන්න") + '"')}</div><div class="dialog-body">${body}</div><p class="error" role="alert"></p>${save ? `<footer>${btn("close", "Cancel|අවලංගු කරන්න")}<button type="submit" class="primary">${title(actionLabel)} ${icon("arrow-right", 16)}</button></footer>` : ""}</form>`;
   submitFn = save;
   modal.showModal();
 }
@@ -145,17 +151,27 @@ modal.addEventListener("submit", async (event) => {
   button.disabled = true;
   const form = event.target,
     submit = submitFn;
+  form.setAttribute("aria-busy", "true");
+  const cancelButtons = form.querySelectorAll('[data-action="close"]');
+  cancelButtons.forEach((el) => {
+    el.disabled = true;
+  });
   try {
     await submit(new FormData(form), form);
     if (submit === submitFn) close();
   } catch (err) {
-    fail(err);
+    if (submit === submitFn) fail(err);
   } finally {
+    form.removeAttribute("aria-busy");
+    cancelButtons.forEach((el) => {
+      el.disabled = false;
+    });
     button.disabled = false;
   }
 });
-modal.addEventListener("cancel", () => {
-  submitFn = null;
+modal.addEventListener("cancel", (e) => {
+  if (modal.querySelector('form[aria-busy="true"]')) e.preventDefault();
+  else submitFn = null;
 });
 modal.addEventListener("close", () => {
   if (!modal.open) modal.replaceChildren();

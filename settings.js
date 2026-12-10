@@ -67,7 +67,7 @@ export function settingsPage() {
 export function helpPage() {
   return (
     heading("Help & about|උදවු සහ විස්තර") +
-    `<div class="settings-grid">${box("eGrama 1.1|eGrama 1.1", `<img width="56" height="56" class="app-icon" src="./assets/icon-192.png" alt=""><p>${title("An offline field workspace for Sri Lankan Grama Niladharis. Maintained at udaya-saman/egn.|ශ්‍රී ලංකාවේ ග්‍රාම නිලධාරීන් සඳහා නොබැඳි වැඩබිමකි. ව්‍යාපෘතිය udaya-saman/egn හි පවත්වාගෙන යයි.")}</p>${link(repo, "Project & maintainer|ව්‍යාපෘතිය සහ නඩත්තුකරු")} · ${link(repo + "/issues", "Feedback|අදහස් සහ යෝජනා")}<div class="actions">${btn("connect", "Google sign-in|Google වෙත පිවිසෙන්න", "globe")}${btn("drivebackup", "Drive backup|Drive උපස්ථය", "cloud-upload")}</div>`)}
+    `<div class="settings-grid">${box("eGrama 1.2|eGrama 1.2", `<img width="56" height="56" class="app-icon" src="./assets/icon-192.png" alt=""><p>${title("An offline field workspace for Sri Lankan Grama Niladharis. Maintained at udaya-saman/egn.|ශ්‍රී ලංකාවේ ග්‍රාම නිලධාරීන් සඳහා නොබැඳි වැඩබිමකි. ව්‍යාපෘතිය udaya-saman/egn හි පවත්වාගෙන යයි.")}</p>${link(repo, "Project & maintainer|ව්‍යාපෘතිය සහ නඩත්තුකරු")} · ${link(repo + "/issues", "Feedback|අදහස් සහ යෝජනා")}<div class="actions">${btn("connect", "Google sign-in|Google වෙත පිවිසෙන්න", "globe")}${btn("drivebackup", "Drive backup|Drive උපස්ථය", "cloud-upload")}</div>`)}
  ${box("Duty guide|රාජකාරි මාර්ගෝපදේශය", btn("dutyguide", "Browse duties and official guidance|රාජකාරි හා නිල උපදෙස් බලන්න", "book-open"))}
  ${box("User guide|භාවිත මාර්ගෝපදේශය", `<ol><li>${title("Set up your division and create a local administrator password.|වසම සකසා දේශීය පරිපාලක මුරපදයක් සාදන්න.")}</li><li>${title("Open a module to enter local records, find people, attach PDFs or plan field visits.|දත්ත ඇතුළත් කිරීමට, පදිංචිකරුවන් සෙවීමට, PDF එක් කිරීමට හෝ චාරිකා සැලසුම් කිරීමට අදාළ අංශය විවෘත කරන්න.")}</li><li>${title("Use Settings to make encrypted backups and export reports.|සංකේතනය කළ උපස්ථ සහ වාර්තා සඳහා සැකසුම් භාවිත කරන්න.")}</li></ol>${btn("install", "Install eGrama|eGrama ස්ථාපනය", "download")}`)}
  ${box("Privacy & terms of use|පෞද්ගලිකත්වය හා භාවිත නියම", `<p>${title("Use records only within your official authority. Device records are encrypted. Clearing browser data removes your workspace. Keep an encrypted backup and its password separately.|ඔබට බලය ඇති නිල කටයුතු සඳහා පමණක් වාර්තා භාවිත කරන්න. උපාංගයේ වාර්තා සංකේතනය කර ඇත. බ්‍රවුසර දත්ත මැකීමෙන් වැඩබිම ඉවත් වේ. උපස්ථය සහ එහි මුරපදය වෙන වෙනම තබා ගන්න.")}</p><p>${title("Signing in to Google enables private Sheet reads and encrypted Drive backups. Exported reports contain readable personal data.|Google පිවිසුමෙන් පෞද්ගලික පත්‍ර කියවීම හා Drive උපස්ථ ලබා ගත හැක. අපනයනය කළ වාර්තාවල කියවිය හැකි පෞද්ගලික තොරතුරු අඩංගු වේ.")}</p>`)}
@@ -114,6 +114,7 @@ async function recordHistory(method) {
 }
 function backup(isDrive) {
   admin();
+  const checkSession = db.guardSession();
   if (isDrive && !google.connected())
     throw Error(
       "Sign in to Google before backing up to Drive.|data backup කිරීම සඳහා ඔබගේ Google Drive එකට ප්‍රවේශ විය යුතුයි. ඒ සඳහා පළමුව ඔබගේ gmail එකට Sign In වීම අත්‍යවශ්‍යයි",
@@ -156,12 +157,14 @@ function backup(isDrive) {
         );
       payload.incremental = f.has("incremental");
       const packet = await db.protect(f.get("password"), payload);
+      checkSession();
       if (isDrive) await google.driveSave(packet);
       else
         download(
           new Blob([JSON.stringify(packet)], { type: "application/json" }),
           "eGrama-backup-" + localDay() + ".json",
         );
+      checkSession();
       await db.change((s) => {
         s.prefs[baselineKey] = hashes;
       });
@@ -172,9 +175,16 @@ function backup(isDrive) {
   );
 }
 function previewRestore(packet, render) {
-  const p = packet,
+  const p = packet || {},
     keys = collections.filter((k) => Object.hasOwn(p.data || {}, k));
-  if (p.version !== 1 || !keys.length || !p.division || !p.divisionName)
+  if (
+    p.version !== 1 ||
+    !keys.length ||
+    !p.division ||
+    !p.divisionName ||
+    typeof p.created !== "string" ||
+    !Number.isFinite(Date.parse(p.created))
+  )
     throw Error("Invalid backup|වලංගු නොවන උපස්ථයකි");
   if (
     p.division !== db.state.profile.number ||
@@ -188,7 +198,8 @@ function previewRestore(packet, render) {
   if (
     p.data.profile &&
     (p.data.profile.number !== p.division ||
-      p.data.profile.division !== p.divisionName)
+      p.data.profile.division !== p.divisionName ||
+      (p.data.profile.pcode || "") !== (p.pcode || ""))
   )
     throw Error("Inconsistent backup division|උපස්ථ වසම් තොරතුරු නොගැළපේ");
   for (const k of keys) {
@@ -199,6 +210,11 @@ function previewRestore(packet, render) {
       Array.isArray(v) !== Array.isArray(db.fresh()[storageName(k)])
     )
       throw Error("Invalid section: " + k);
+    if (
+      k === "profile" &&
+      Object.values(v).some((val) => typeof val !== "string")
+    )
+      throw Error("Invalid profile|පැතිකඩ වලංගු නැත");
     if (
       k === "stats" &&
       Object.values(v).some((n) => !Number.isFinite(n) || n < 0)
@@ -242,8 +258,33 @@ function previewRestore(packet, render) {
       v.some(
         (r) =>
           !r ||
+          Array.isArray(r) ||
           typeof r !== "object" ||
-          (k === "registry" ? !r.electorid : !r.name || !r.id),
+          (k === "registry" ? [r.electorid, r.fullname] : [r.name, r.id]).some(
+            (value) => typeof value !== "string" || !value.trim(),
+          ) ||
+          (k !== "requests" &&
+            Object.entries(r).some(([field, value]) => {
+              if (k !== "registry" && field === "subsidies")
+                return (
+                  !Array.isArray(value) ||
+                  value.some((item) => typeof item !== "string")
+                );
+              if (k === "tasks" && field === "notified")
+                return typeof value !== "boolean";
+              if (k === "documents" && field === "byteLength")
+                return !Number.isFinite(value) || value < 0;
+              if (
+                k === "institutions" &&
+                field === "count" &&
+                typeof value === "number"
+              )
+                return !Number.isFinite(value) || value < 0;
+              return typeof value !== "string";
+            })) ||
+          (k === "registry" &&
+            (r.divisionnumber !== p.division ||
+              (p.pcode && r.pcode && r.pcode !== p.pcode))),
       )
     )
       throw Error("Invalid records: " + k);
@@ -299,9 +340,11 @@ export async function biometricLogin(name) {
   );
 }
 export async function manage(action, render) {
+  const checkSession = db.guardSession();
   const p = db.state.prefs,
     cmd = action.split(":")[0];
   const update = async (values) => {
+    checkSession();
     await db.change((s) => Object.assign(s.prefs, values));
     render();
   };
@@ -428,6 +471,7 @@ export async function manage(action, render) {
       async (f) => {
         const raw = await db.unprotect(f.get("password"), db.user.wrap),
           pin = await db.protect(f.get("pin"), raw);
+        checkSession();
         await db.change(
           () => {},
           (a) => {
@@ -437,6 +481,7 @@ export async function manage(action, render) {
       },
     );
   if (cmd === "unpin" || cmd === "unbio") {
+    checkSession();
     await db.change(
       () => {},
       (a) => {
@@ -471,6 +516,7 @@ export async function manage(action, render) {
     });
     const id = db.b64(make.rawId),
       bio = { id, ...(await db.seal(await prfKey(id), await db.rawKey())) };
+    checkSession();
     await db.change(
       () => {},
       (arr) => {
@@ -499,6 +545,7 @@ export async function manage(action, render) {
           throw Error("Passwords do not match|මුරපද නොගැළපේ");
         const raw = await db.unprotect(f.get("current"), db.user.wrap),
           wrapped = await db.protect(f.get("password"), raw);
+        checkSession();
         await db.change(
           () => {},
           (accounts) => {
@@ -530,6 +577,7 @@ export async function manage(action, render) {
         const name = f.get("name").trim();
         if (!name) throw Error("Enter a username|නම ඇතුළත් කරන්න");
         const wrap = await db.protect(f.get("password"), await db.rawKey());
+        checkSession();
         await db.change(
           () => {},
           (a) => {
@@ -615,20 +663,17 @@ export async function manage(action, render) {
         const file = f.get("file");
         if (file.size > 20 * 1024 * 1024)
           throw Error("File is too large|ගොනුව ඉතා විශාලයි");
-        const rows = google.parseRows(
-          parseCSV(await file.text()),
-          db.state.profile.number,
-          db.state.profile.pcode,
-        );
-        if (!rows.length)
+        const prepare = google.registryImport("CSV");
+        const snapshot = prepare(parseCSV(await file.text()));
+        if (!snapshot.count)
           throw Error(
             "No matching electors. Check the division number.|ගැළපෙන ඡන්ද හිමියන් නැත. වසම් අංකය පරීක්ෂා කරන්න.",
           );
         show(
           "Preview electoral register|ඡන්ද නාම ලේඛනයේ පෙරදසුන",
-          `<p>${esc(db.state.profile.division)} · ${rows.length} ${title("matching electors|ගැළපෙන ඡන්ද හිමියන්")}</p><p>${title("Replace the current register with these entries?|වත්මන් ලේඛනය මෙම වාර්තාවලින් ප්‍රතිස්ථාපනය කරන්නද?")}</p>`,
+          `<p>${esc(db.state.profile.division)} · ${snapshot.count} ${title("matching electors|ගැළපෙන ඡන්ද හිමියන්")}</p><p>${title("Replace the current register with these entries?|වත්මන් ලේඛනය මෙම වාර්තාවලින් ප්‍රතිස්ථාපනය කරන්නද?")}</p>`,
           async () => {
-            await google.saveRows(rows, "CSV");
+            await snapshot.save();
             render();
           },
           "Replace register|ලේඛනය ප්‍රතිස්ථාපනය",
@@ -641,12 +686,12 @@ export async function manage(action, render) {
     admin();
     if (!p.clientId || !p.sheetId) return manage("google-config", render);
     if (!google.connected()) await google.connect();
-    const rows = await google.fetchRegistry();
+    const snapshot = await google.fetchRegistry();
     show(
       "Update electoral register|ඡන්ද නාම ලේඛනය යාවත්කාලීන කරන්න",
-      `<p>${esc(db.state.profile.division)} · ${rows.length} ${title("matching electors|ගැළපෙන ඡන්ද හිමියන්")}</p><p>${title("Replace the current register with this Sheet snapshot?|මෙම පත්‍රයේ දත්ත මඟින් වත්මන් ලේඛනය ප්‍රතිස්ථාපනය කරන්නද?")}</p>`,
+      `<p>${esc(db.state.profile.division)} · ${snapshot.count} ${title("matching electors|ගැළපෙන ඡන්ද හිමියන්")}</p><p>${title("Replace the current register with this Sheet snapshot?|මෙම පත්‍රයේ දත්ත මඟින් වත්මන් ලේඛනය ප්‍රතිස්ථාපනය කරන්නද?")}</p>`,
       async () => {
-        await google.saveRows(rows);
+        await snapshot.save();
         render();
       },
       "Update data|දත්ත යාවත්කාලීන කරන්න",
@@ -721,7 +766,9 @@ export async function manage(action, render) {
         const src = drive
           ? await google.driveRead(f.get("file"))
           : JSON.parse(await f.get("file").text());
-        previewRestore(await db.unprotect(f.get("password"), src), render);
+        const restored = await db.unprotect(f.get("password"), src);
+        checkSession();
+        previewRestore(restored, render);
       },
       "Preview restore|පෙරදසුන බලන්න",
     );
@@ -850,6 +897,7 @@ async function remind(r, p) {
 }
 export async function background(render) {
   if (working || !db.user) return;
+  const checkSession = db.guardSession();
   working = true;
   try {
     const p = db.state.prefs;
@@ -863,7 +911,11 @@ export async function background(render) {
             new Date(r.due + "T" + p.reminder) <= new Date())),
     );
     if (due.length) {
-      for (const r of due) await remind(r, p);
+      for (const r of due) {
+        checkSession();
+        await remind(r, p);
+      }
+      checkSession();
       await db.change((s) => {
         for (const task of s.tasks)
           if (due.some((r) => r.id === task.id)) task.notified = true;
@@ -883,15 +935,15 @@ export async function background(render) {
     if (
       !navigator.onLine ||
       !google.connected() ||
-      db.user.role !== "admin" ||
+      db.user?.role !== "admin" ||
       Date.now() - lastAttempt < 60000
     )
       return;
     lastAttempt = Date.now();
     if (p.sheetId && google.scheduled(p.lastSync, p.frequency)) {
-      const rows = await google.fetchRegistry();
-      if (rows.length) {
-        await google.saveRows(rows);
+      const snapshot = await google.fetchRegistry();
+      if (snapshot.count) {
+        await snapshot.save();
         if (!modal.open) render();
       }
     }
@@ -902,12 +954,13 @@ export async function background(render) {
         p.backupFrequency,
       )
     ) {
-      await google.driveSave(
-        await db.protect(
-          p.backupPassword,
-          await packetData(p.backupKeys || collections),
-        ),
+      const packet = await db.protect(
+        p.backupPassword,
+        await packetData(p.backupKeys || collections),
       );
+      checkSession();
+      await google.driveSave(packet);
+      checkSession();
       await recordHistory("Drive");
     }
   } finally {

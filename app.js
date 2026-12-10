@@ -3,6 +3,7 @@ import {
   requestDetail,
   logActivity,
   requestPage,
+  requestResults,
   dutyGuide,
   newRequest,
   requestLabel,
@@ -63,8 +64,7 @@ try {
   throw error;
 }
 let exists = !!stored,
-  drawer = false,
-  activeTab = location.hash === "#statistics/people" ? "people" : "",
+  activeTab = routeTab(),
   query = "",
   filter = "",
   selectedSubs = [],
@@ -79,7 +79,6 @@ const route = () => {
 };
 const badge = (name, tone = "sage", size = 23) =>
   `<span class="tile ${tone}">${icon(name, size)}</span>`;
-const locationCaption = "Grama Niladhari workspace|ග්‍රාම නිලධාරී වැඩබිම";
 const hints = () =>
   `<datalist id="past-searches">${(db.state.prefs.searchHistory?.[filterKey()] || []).map((q) => `<option value="${esc(q)}"></option>`).join("")}</datalist>`;
 const openLink = (key, html, cls = "", current = false) =>
@@ -93,20 +92,50 @@ const sectionKeys = [
   "documents",
   "registry",
 ];
-const sectionNav = (k) =>
-  openLink(
-    k,
-    `${icon(sections[k][0], 19)}<span>${title(sections[k][1])}</span>`,
-    `nav-item ${route() === k ? "active" : ""}`,
-    route() === k,
-  );
+function routeTab() {
+  const [section, tab] = location.hash.slice(1).split("/");
+  const allowed =
+    section === "statistics"
+      ? [...Object.keys(statGroups), "people"]
+      : section === "institutions"
+        ? ["records", "officers", "population"]
+        : [];
+  return allowed.includes(tab) ? tab : "";
+}
 const brand = () =>
-  `<a class="brand" href="#dashboard"><img src="./assets/icon-192.png" alt=""><span>eGrama<small>DIVISION WORKSPACE</small></span></a>`;
-const smallScreen = matchMedia("(max-width:850px)");
-smallScreen.addEventListener("change", () => {
-  drawer = false;
-  render();
-});
+  `<a class="wordmark" href="#dashboard" aria-label="eGrama"><img width="42" height="42" src="./assets/icon-192.png" alt="">eGrama</a>`;
+const destinations = [
+  ["dashboard", "panels-top-left", "Field desk|වැඩබිම"],
+  ["requests", "clipboard-list", "Requests|ඉල්ලීම්"],
+  ["tasks", "list-checks", "Tasks|කාර්යයන්"],
+];
+function deskLinks() {
+  return destinations
+    .map(([k, i, l]) =>
+      openLink(
+        k,
+        icon(i, 20) + "<span>" + title(l) + "</span>",
+        "desk-link",
+        route() === k,
+      ),
+    )
+    .join("");
+}
+const menuLabel = "All sections|සියලු අංශ";
+const directoryLinks = [
+  ...Object.entries(sections).map(([k, [i, l]]) => [k, i, l]),
+  ["statistics/people", "users-round", labels.people],
+];
+function sectionMenu() {
+  show(
+    menuLabel,
+    `<nav class="section-menu" aria-label="${title(menuLabel)}">${directoryLinks.map(([k, i, l]) => openLink(k, icon(i) + title(l) + icon("chevron-right", 16), "menu-link", location.hash === "#" + k)).join("")}</nav>
+    ${btn("profile", "Division profile|වසම් පැතිකඩ", "user-round", "secondary menu-profile")}`,
+  );
+  modal.querySelector("nav").addEventListener("click", (e) => {
+    if (e.target.closest("a")) close();
+  });
+}
 document.addEventListener("keydown", (e) => {
   if (
     e.key === "/" &&
@@ -119,48 +148,18 @@ document.addEventListener("keydown", (e) => {
   ) {
     e.preventDefault();
     finder();
-    return;
-  }
-  if (e.key === "Escape" && drawer && !modal.open) {
-    drawer = false;
-    render();
-    document.querySelector(".mobile")?.focus();
   }
 });
-document.addEventListener("click", (e) => {
-  if (drawer && e.target.closest(".sidebar a")?.hash === "#" + route()) {
-    drawer = false;
-    render();
-  }
-});
-function nav() {
-  const group = (label, keys) =>
-    `<div class="nav-label">${title(label)}</div>${keys.map(sectionNav).join("")}`;
-  const account = db.state.profile;
-  return `<aside id="navigation" aria-label="${title("Navigation|සංචලනය")}" ${smallScreen.matches && !drawer ? "inert" : ""} class="sidebar ${drawer ? "visible" : ""}"><div class="rail-head">${brand()}${drawer ? btn("menu", "Close menu|මෙනුව වසන්න", "x", "icon-btn close-menu") : ""}</div>
- ${group("Desk|රාජකාරි", ["dashboard", "requests", "tasks"])}
- ${group("Division records|වසම් වාර්තා", ["statistics", "registry", "institutions", "contacts", "documents"])}
- <div class="nav-foot">${sectionNav("settings")}${sectionNav("help")}
- <button class="account" data-action="profile"><span class="avatar">${account.photo ? `<img src="${esc(account.photo)}" alt="">` : icon("user-round", 18)}</span><span><strong>${esc(account.officer || t("Officer profile|නිලධාරී පැතිකඩ"))}</strong><small>${esc(account.division || t("Set up division|වසම සකසන්න"))}</small></span>${icon("chevron-right", 15)}</button></div></aside>${drawer ? '<button class="shade" data-action="menu" aria-label="' + title("Close menu|මෙනුව වසන්න") + '"></button>' : ""}`;
-}
 function mobileNav() {
-  const links = [
-    ["dashboard", "layout-dashboard", "Desk|වැඩබිම"],
-    ["requests", "clipboard-list", "Requests|ඉල්ලීම්"],
-    ["tasks", "list-checks", "Tasks|කාර්යයන්"],
-  ];
-  return `<nav class="mobile-dock" ${drawer ? "inert" : ""} aria-label="${title("Quick navigation|ඉක්මන් සංචලනය")}">${links.map(([k, i, l]) => `<a href="#${k}" ${route() === k ? 'aria-current="page"' : ""}>${icon(i, 20)}<span>${title(l)}</span></a>`).join("")}<button data-action="menu" aria-expanded="${drawer}">${icon("menu", 20)}<span>${title("Menu|මෙනුව")}</span></button></nav>`;
+  return `<nav class="mobile-dock" aria-label="${title("Quick navigation|ඉක්මන් සංචලනය")}">${deskLinks()}<button data-action="menu" aria-haspopup="dialog">${icon("menu", 20)}<span>${title("Menu|මෙනුව")}</span></button></nav>`;
 }
 function header() {
-  return `<header class="top"><div class="crumb"><button class="mobile icon-btn" data-action="menu" aria-controls="navigation" aria-expanded="${drawer}" aria-label="${title("Menu|මෙනුව")}">${icon("menu")}</button><span class="desk">${icon("panels-top-left", 17)}</span><span class="desk">eGrama</span><span class="desk slash">/</span><strong>${title(sections[route()][1])}</strong></div><div class="header-actions">
- <button class="finder" data-action="finder" aria-label="${title("Find a section|අංශයක් සොයන්න")}">${icon("search", 16)}<span>${title("Find a section|අංශයක් සොයන්න")}</span><kbd>/</kbd></button>
- <button class="lang" data-action="lang" aria-label="Switch language">${icon("globe", 16)} ${lang === "si" ? "English" : "සිංහල"}</button>${btn(db.user ? "lock" : "profile", db.user ? "Lock|අගුළු දමන්න" : "Profile|පැතිකඩ", db.user ? "lock-keyhole" : "user-round", "icon-btn circle")}</div></header>`;
+  return `<header class="mast">${btn("skip", "Skip to content|අන්තර්ගතයට යන්න", "", "skip-link")}<div class="mast-inner">${brand()}<nav class="primary-nav" aria-label="${title("Navigation|සංචලනය")}">${deskLinks()}<button data-action="menu" aria-haspopup="dialog">${icon("menu", 18)}${title(menuLabel)}</button></nav><div class="mast-tools">
+  <button class="tool" data-action="finder" aria-label="${title("Find a section|අංශයක් සොයන්න")}">${icon("search", 20)}</button>
+  <button class="language" data-action="lang" lang="${lang === "si" ? "en" : "si"}">${icon("globe", 17)} ${lang === "si" ? "English" : "සිංහල"}</button>
+  <button class="tool vault" data-action="${db.user ? "lock" : "profile"}" aria-label="${title(db.user ? "Lock workspace|වැඩබිම අගුළු දමන්න" : "Division profile|වසම් පැතිකඩ")}">${icon(db.user ? "lock-keyhole" : "user-round", 19)}</button></div></div></header>`;
 }
 function finder() {
-  const items = [
-    ...Object.entries(sections).map(([k, [i, l]]) => [k, i, l]),
-    ["statistics/people", "users-round", labels.people],
-  ];
   show(
     "Find a section|අංශයක් සොයන්න",
     field(
@@ -174,7 +173,7 @@ function finder() {
   const el = modal.querySelector("[name=sectionQuery]"),
     out = modal.querySelector(".find-results");
   const search = () => {
-    const hits = items.filter(([, i, l]) =>
+    const hits = directoryLinks.filter(([, i, l]) =>
       l.toLowerCase().includes(el.value.trim().toLowerCase()),
     );
     out.innerHTML =
@@ -236,7 +235,7 @@ function dashboard() {
     today = localDay();
   const metrics = [
     [
-      "requests",
+      "requests/open",
       "clipboard-list",
       "sand",
       db.state.requests.filter((r) => r.status !== "Closed").length,
@@ -279,27 +278,29 @@ function dashboard() {
       "blue",
     ],
   ];
-  return `<div class="desk-title"><h1>${title("Field desk|රාජකාරි වැඩබිම")}</h1><span class="date">${icon("calendar-days", 16)}${esc(dateText(today, { weekday: "long", day: "numeric", month: "short", year: "numeric" }))}</span></div>
- <section class="hero"><div class="hero-copy"><div class="hero-label">${icon("map-pin", 14)} ${esc(p.district || t("Sri Lanka|ශ්‍රී ලංකාව"))}</div><h2>${esc(p.division || t("Welcome to eGrama|eGrama වෙත සාදරයෙන් පිළිගනිමු"))}</h2><p>${p.division ? esc([p.officer, p.secretariat].filter(Boolean).join(" · ")) : title("Set up your division to start recording requests and planning visits.|ඉල්ලීම් සටහන් කිරීමට සහ චාරිකා සැලසුම් කිරීමට ඔබේ වසම සකසන්න.")}</p>${btn("profile", p.division ? "Division profile|වසම් පැතිකඩ" : "Set up division|වසම සකසන්න", "", "hero-btn").replace("</button>", icon("arrow-right", 16) + "</button>")}</div></section>
- <div class="metrics desk-metrics">${metrics.map(([k, i, c, n, l]) => openLink(k, `<span class="metric-details"><small>${title(l)}</small><b>${n.toLocaleString()}</b></span>${badge(i, c, 21)}`, "metric")).join("")}</div>
- <div class="desk-columns">${workQueue(today)}<section class="panel desk-panel quick-panel"><div class="desk-panel-head"><div>${icon("circle-plus", 19)}<h2>${title("Quick actions|ඉක්මන් ක්‍රියා")}</h2></div></div>${quick.map(([a, i, l, c]) => `<button class="quick-row" data-action="${a}">${badge(i, c, 17)}<b>${title(l)}</b>${icon("arrow-up-right", 15)}</button>`).join("")}</section></div>
- <div class="section-heading"><h2>${title("Division records|වසම් වාර්තා")}</h2><span class="hairline"></span></div><div class="module-grid">${sectionKeys
-   .map((k) => {
-     const [i, l, d, c] = sections[k];
-     return openLink(
-       k,
-       `${badge(i, c, 20)}<span><h3>${title(l)}</h3><p>${title(d)}</p></span>${icon("chevron-right", 16)}`,
-       "module",
-     );
-   })
-   .join("")}</div>`;
+  const locationName =
+    [p.secretariat, p.district].filter(Boolean).join(" · ") ||
+    t("Sri Lanka|ශ්‍රී ලංකාව");
+  return `<section class="desk-cover"><div class="cover-content"><p class="cover-date">${icon("calendar-days", 18)}${esc(dateText(today, { weekday: "long", day: "numeric", month: "long", year: "numeric" }))}</p><h1>${title("Field desk|රාජකාරි වැඩබිම")}</h1><p class="cover-intro">${p.division ? esc([p.division, p.officer].filter(Boolean).join(" · ")) : title("Set up your division to manage requests, residents and field visits.|ඉල්ලීම්, පදිංචිකරුවන් හා ක්ෂේත්‍ර චාරිකා කළමනාකරණයට ඔබේ වසම සකසන්න.")}</p>${btn("profile", p.division ? "Division profile|වසම් පැතිකඩ" : "Set up division|වසම සකසන්න", "", "hero-btn").replace("</button>", icon("arrow-right", 19) + "</button>")}</div><div class="cover-photo"><img src="./assets/field-desk.webp" alt="" fetchpriority="high"><span>${icon("map-pin", 16)}${esc(locationName)}</span></div></section>
+  <nav class="action-strip" aria-label="${title("Quick actions|ඉක්මන් ක්‍රියා")}">${quick.map(([a, i, l, c]) => `<button data-action="${a}">${badge(i, c)}<strong>${title(l)}</strong>${icon("arrow-up-right", 17)}</button>`).join("")}</nav>
+  <div class="workspace-grid">${workQueue(today)}<section class="overview"><h2>${title("At a glance|සාරාංශය")}</h2><div class="figures">${metrics.map(([k, i, c, n, l]) => openLink(k, `<span>${icon(i, 18)}${title(l)}</span><b>${n.toLocaleString()}</b>`, "figure")).join("")}</div></section></div>
+  <div class="records-heading"><h2>${title("Division records|වසම් වාර්තා")}</h2></div><div class="module-grid">${openLink("statistics/people", badge("users-round", "blue") + "<span><h3>" + title(labels.people) + "</h3><p>" + title("Households and resident details|ගෘහ ඒකක සහ පදිංචිකරුවන්ගේ විස්තර") + "</p></span>" + icon("chevron-right", 16), "module")}${sectionKeys
+    .map((k) => {
+      const [i, l, d, c] = sections[k];
+      return openLink(
+        k,
+        `${badge(i, c, 20)}<span><h3>${title(l)}</h3><p>${title(d)}</p></span>${icon("chevron-right", 16)}`,
+        "module",
+      );
+    })
+    .join("")}</div>`;
 }
 const heading = (k, action = "") =>
-  `<div class="page-heading"><div class="min"><div class="eyebrow"><span></span> ${title(locationCaption)}</div><h1>${title(sections[k][1])}</h1><p>${title(sections[k][2] || "")}</p></div>${action}</div>`;
+  `<div class="page-heading"><div class="min"><h1>${title(sections[k][1])}</h1><p>${title(sections[k][2] || "")}</p></div>${action}</div>`;
 const empty = (i, l, detail = "") =>
   `<div class="empty">${badge(i, "neutral", 25)}<h3>${title(l)}</h3>${detail ? `<p>${title(detail)}</p>` : ""}</div>`;
 const tabs = (list, current) =>
-  `<div class="tabs">${list.map(([k, v]) => btn("tab:" + k, v, "", current === k ? "tab chosen" : "tab")).join("")}</div>`;
+  `<div class="tabs">${list.map(([k, v]) => btn("tab:" + k, v, "", current === k ? "tab chosen" : "tab", `aria-pressed="${current === k}"`)).join("")}</div>`;
 function percentage(field, items) {
   const s = db.state.stats;
   if (!items.every((l) => s[en(l)] !== undefined)) return "";
@@ -484,40 +485,44 @@ function rowView(k, r) {
     );
   return `<div class="row"><button class="row-main" data-action="detail:${k}:${esc(r.id)}">${r.photo ? `<img class="thumb" src="${esc(r.photo)}" alt="">` : badge(sections[k]?.[0] || "users-round", sections[k]?.[3] || "sage", 20)}<span><strong>${esc(r.name)}</strong><small>${esc([...descriptors, r.due, r.phone, r.nic, ...(r.subsidies || []).map((v) => t(subsidies.find((s) => en(s) === v)))].filter(Boolean).join(" · "))}</small>${flags}</span></button>${k === "contacts" && r.phone ? `<a class="icon-btn" aria-label="${title("Call|අමතන්න")}" href="tel:${esc(r.phone.replace(/[^+0-9]/g, ""))}">${icon("phone", 18)}</a>` : ""}${icon("chevron-right", 16)}</div>`;
 }
-function registry() {
+function registryResults() {
   const q = query.trim().toLowerCase(),
     rows = db.state.registry.filter((r) =>
       Object.values(r).some((v) => String(v).toLowerCase().includes(q)),
     );
+  return `<div class="table-wrap panel" tabindex="0" role="region" aria-label="${title(sections.registry[1])}"><table><thead><tr>${["Elector ID|ඡන්ද හිමි අංකය", "Name|නම", "NIC|හැඳුනුම්පත", "Phone|දුරකථනය", "Address|ලිපිනය"].map((l) => "<th>" + title(l) + "</th>").join("")}</tr></thead><tbody>${rows
+    .slice(0, limit)
+    .map(
+      (r) =>
+        '<tr><td><button class="text-link" data-action="elector" data-elector="' +
+        esc(r.electorid) +
+        '">' +
+        esc(r.electorid) +
+        "</button></td>" +
+        [
+          (lang === "si" && r.namesinhala) || r.fullname,
+          r.nic,
+          r.phone,
+          r.address,
+        ]
+          .map((v) => "<td>" + esc(v || "—") + "</td>")
+          .join("") +
+        "</tr>",
+    )
+    .join(
+      "",
+    )}</tbody></table>${rows.length ? "" : empty("book-open", "No electoral records|ඡන්ද හිමි වාර්තා නොමැත")}</div>${rows.length > limit ? btn("more", "Show more|තවත් බලන්න") : ""}`;
+}
+function registry() {
   return (
     heading(
       "registry",
       btn("sync", "Update data|දත්ත යාවත්කාලීන කරන්න", "refresh-cw", "primary"),
     ) +
-    `<section class="panel info"><p>${title("After editing the electoral register in Google Sheets, select Update data.|ඡන්ද නාම ලේඛනයෙහි අවශ්‍ය වෙනස්කම් සිදු කිරීමෙන් පසු “Update Data” බොත්තම ක්ලික් කරන්න.")}</p>${db.state.prefs.sheetId ? `<a class="text-link" target="_blank" rel="noopener" href="https://docs.google.com/spreadsheets/d/${encodeURIComponent(db.state.prefs.sheetId)}/edit">${title("Open Google Sheet|Google පත්‍රය විවෘත කරන්න")} ${icon("external-link", 15)}</a>` : btn("google-config", "Configure sheet|පත්‍රය සකසන්න", "settings")}<div class="registry-tools">${btn("importregistry", "Import authorized CSV|අවසර ලත් CSV ආයාත කරන්න", "upload")}${btn("csvtemplate", "CSV template|CSV ආකෘතිය", "download")}</div>${db.state.prefs.lastSync ? `<small>${title("Last updated|අවසන් යාවත්කාලීනය")} · ${esc(dateText(db.state.prefs.lastSync))} · ${esc(db.state.prefs.registrySource || "Google Sheets")}</small>` : ""}</section><label class="search">${icon("search")}<input type="search" id="search" list="past-searches" value="${esc(query)}" placeholder="${title("Search name, NIC or phone|නම, හැඳුනුම්පත් හෝ දුරකථන අංකය සොයන්න")}"></label>${hints()}<div class="table-wrap panel"><table><thead><tr>${["Elector ID|ඡන්ද හිමි අංකය", "Name|නම", "NIC|හැඳුනුම්පත", "Phone|දුරකථනය", "Address|ලිපිනය"].map((l) => "<th>" + title(l) + "</th>").join("")}</tr></thead><tbody>${rows
-      .slice(0, limit)
-      .map(
-        (r) =>
-          '<tr><td><button class="text-link" data-action="elector" data-elector="' +
-          esc(r.electorid) +
-          '">' +
-          esc(r.electorid) +
-          "</button></td>" +
-          [
-            (lang === "si" && r.namesinhala) || r.fullname,
-            r.nic,
-            r.phone,
-            r.address,
-          ]
-            .map((v) => "<td>" + esc(v || "—") + "</td>")
-            .join("") +
-          "</tr>",
-      )
-      .join(
-        "",
-      )}</tbody></table>${rows.length ? "" : empty("book-open", "No electoral records|ඡන්ද හිමි වාර්තා නොමැත")}</div>${rows.length > limit ? btn("more", "Show more|තවත් බලන්න") : ""}`
+    `<section class="panel info"><p>${title("After editing the electoral register in Google Sheets, select Update data.|ඡන්ද නාම ලේඛනයෙහි අවශ්‍ය වෙනස්කම් සිදු කිරීමෙන් පසු “Update Data” බොත්තම ක්ලික් කරන්න.")}</p>${db.state.prefs.sheetId ? `<a class="text-link" target="_blank" rel="noopener" href="https://docs.google.com/spreadsheets/d/${encodeURIComponent(db.state.prefs.sheetId)}/edit">${title("Open Google Sheet|Google පත්‍රය විවෘත කරන්න")} ${icon("external-link", 15)}</a>` : btn("google-config", "Configure sheet|පත්‍රය සකසන්න", "settings")}<div class="registry-tools">${btn("importregistry", "Import authorized CSV|අවසර ලත් CSV ආයාත කරන්න", "upload")}${btn("csvtemplate", "CSV template|CSV ආකෘතිය", "download")}</div>${db.state.prefs.lastSync ? `<small>${title("Last updated|අවසන් යාවත්කාලීනය")} · ${esc(dateText(db.state.prefs.lastSync))} · ${esc(db.state.prefs.registrySource || "Google Sheets")}</small>` : ""}</section><label class="search">${icon("search")}<input type="search" id="search" list="past-searches" aria-label="${title("Search electoral records|ඡන්ද හිමි වාර්තා සොයන්න")}" value="${esc(query)}" placeholder="${title("Search name, NIC or phone|නම, හැඳුනුම්පත් හෝ දුරකථන අංකය සොයන්න")}"></label>${hints()}<div id="results">${registryResults()}</div>`
   );
 }
+
 export function render() {
   const k = route(),
     p = db.state.prefs;
@@ -525,7 +530,7 @@ export function render() {
   document.body.dataset.size = p.size;
   document.body.dataset.density = p.density;
   if (exists && !db.user) {
-    home.innerHTML = `<main class="lock-screen">${brand()}${badge("lock-keyhole", "sage", 28)}<h1>${title("Workspace locked|වැඩබිම අගුළු දමා ඇත")}</h1>${btn("login", "Unlock workspace|වැඩබිම විවෘත කරන්න", "key-round", "primary")}${btn("lang", lang === "si" ? "English" : "සිංහල", "globe")}</main>`;
+    home.innerHTML = `<main class="lock-screen">${brand()}<div class="lock-photo"></div>${badge("lock-keyhole", "sage", 28)}<h1>${title("Workspace locked|වැඩබිම අගුළු දමා ඇත")}</h1>${btn("login", "Unlock workspace|වැඩබිම විවෘත කරන්න", "key-round", "primary")}${btn("lang", lang === "si" ? "English" : "සිංහල", "globe")}</main>`;
     return;
   }
   const view = () =>
@@ -541,9 +546,7 @@ export function render() {
       settings: settingsPage,
       help: helpPage,
     })[k]();
-  home.innerHTML =
-    nav() +
-    `<div class="shell" ${drawer ? "inert" : ""}>${header()}<main tabindex="-1">${view()}</main><footer class="app-foot"><span>eGrama</span> · ${title("Division workspace|වසම් වැඩබිම")}<span class="push">${icon("hard-drive", 13)} ${title("On-device storage|උපාංගයේ ගබඩාව")}</span></footer></div>${mobileNav()}`;
+  home.innerHTML = `<div class="shell">${header()}<main id="content" tabindex="-1">${view()}</main><footer class="app-foot"><span>eGrama</span> · ${title("Division workspace|වසම් වැඩබිම")}<span class="push">${icon("hard-drive", 13)} ${title("On-device storage|උපාංගයේ ගබඩාව")}</span></footer></div>${mobileNav()}`;
 }
 function resetFilters() {
   query = "";
@@ -552,8 +555,7 @@ function resetFilters() {
   limit = 50;
 }
 window.addEventListener("hashchange", () => {
-  drawer = false;
-  activeTab = location.hash === "#statistics/people" ? "people" : "";
+  activeTab = routeTab();
   resetFilters();
   loadFilters();
   if (modal.open) close();
@@ -565,6 +567,10 @@ function filterKey() {
   return route() + "-" + (activeTab || "main");
 }
 function loadFilters() {
+  if (location.hash === "#requests/open") {
+    filter = "";
+    return;
+  }
   if (location.hash === "#tasks/open") {
     filter = "open";
     selectedSubs = [];
@@ -590,13 +596,22 @@ document.addEventListener("compositionend", (e) => {
   }
 });
 function refreshSearch() {
-  const el = document.querySelector("#search"),
-    pos = el?.selectionStart;
-  render();
-  const next = document.querySelector("#search");
-  if (el && next) {
-    next.focus();
-    next.setSelectionRange(pos, pos);
+  const k = route(),
+    target = document.querySelector("#results");
+  if (!target) return;
+  if (k === "requests" || k === "registry") {
+    target.innerHTML =
+      k === "registry"
+        ? registryResults()
+        : requestResults(query, filter, limit);
+  } else {
+    const list =
+      k === "statistics"
+        ? "people"
+        : k === "institutions" && activeTab === "officers"
+          ? "contacts"
+          : k;
+    target.innerHTML = results(list);
   }
 }
 document.addEventListener("input", (e) => {
@@ -648,7 +663,8 @@ async function editProfile() {
     if (!r.ok) throw Error("Division directory unavailable");
     return r.json();
   });
-  let pcode = p.pcode || "";
+  let pcode = p.pcode || "",
+    needsOfficeName = false;
   const search =
     field(
       "lookup",
@@ -679,6 +695,7 @@ async function editProfile() {
         !isNew &&
         (p.number !== value.number ||
           p.division !== value.division ||
+          (p.pcode || "") !== (value.pcode || "") ||
           p.secretariat !== value.secretariat);
       value.photo =
         (await attachment(f.get("photo"), "photo")) || p.photo || "";
@@ -758,6 +775,7 @@ async function editProfile() {
     for (const [k, v] of Object.entries(values))
       modal.querySelector("[name=" + k + "]").value = v;
     pcode = row[2];
+    needsOfficeName = !values.division;
     lookup.value = row[2];
     matches.innerHTML = "";
     modal
@@ -766,7 +784,9 @@ async function editProfile() {
   };
   for (const name of ["division", "district", "secretariat", "province"])
     modal.querySelector("[name=" + name + "]").addEventListener("input", () => {
+      if (name === "division" && needsOfficeName) return;
       pcode = "";
+      needsOfficeName = false;
     });
   if (isNew) {
     const form = modal.querySelector("form"),
@@ -887,6 +907,7 @@ const names = {
   subsidies: "Subsidies|සහනාධාර",
 };
 function recordForm(k, id) {
+  const checkSession = db.guardSession();
   const list = collection(k),
     old = db.state[list].find((x) => x.id === id) || {},
     f = (n, tp = "text", attrs = "") => field(n, names[n], old[n], tp, attrs);
@@ -977,7 +998,12 @@ function recordForm(k, id) {
       if (fd.has("photo"))
         row.photo =
           (await attachment(fd.get("photo"), "photo")) || old.photo || "";
-      if (k === "tasks" && row.reminder !== old.reminder) delete row.notified;
+      checkSession();
+      if (
+        k === "tasks" &&
+        (row.reminder !== old.reminder || row.due !== old.due)
+      )
+        delete row.notified;
       await db.change((s) => {
         if (
           k === "people" &&
@@ -1056,12 +1082,15 @@ let pdfUrl;
 async function viewPDF(id) {
   const r = db.state.docs.find((r) => r.id === id);
   if (!r) return;
+  const checkSession = db.guardSession();
   const blob = await (await fetch(await db.readPDF(r))).blob();
-  if (pdfUrl) URL.revokeObjectURL(pdfUrl);
-  pdfUrl = URL.createObjectURL(blob);
+  checkSession();
   await db.change((s) => {
     s.docs.find((x) => x.id === id).lastViewed = new Date().toISOString();
   });
+  checkSession();
+  if (pdfUrl) URL.revokeObjectURL(pdfUrl);
+  pdfUrl = URL.createObjectURL(blob);
   render();
   show(
     "PDF document|PDF ලේඛනය",
@@ -1072,15 +1101,15 @@ function lockApp() {
   query = "";
   filter = "";
   selectedSubs = [];
-  activeTab = "";
+  activeTab = routeTab();
   if (modal.open) close();
   if (pdfUrl) {
     URL.revokeObjectURL(pdfUrl);
     pdfUrl = null;
   }
-  googleApi.disconnect();
   db.forgetSession().catch(() => {});
   db.lock();
+  googleApi.disconnect();
   returnAction = null;
   document.querySelector("#toast").textContent = "";
   render();
@@ -1095,6 +1124,7 @@ async function dispatch(action) {
     setLang(lang === "si" ? "en" : "si");
     return render();
   }
+  if (cmd === "skip") return document.querySelector("#content")?.focus();
   if (cmd === "finder") return finder();
   if (cmd === "dutyguide") return dutyGuide();
   if (cmd === "queue") {
@@ -1102,30 +1132,26 @@ async function dispatch(action) {
     return render();
   }
   if (cmd === "reqfilter") {
+    if (location.hash === "#requests/open")
+      history.replaceState(null, "", "#requests");
     filter = k;
     limit = 50;
     saveFilters().catch(fail);
     return render();
   }
-  if (cmd === "menu") {
-    drawer = !drawer;
-    render();
-    document.querySelector(drawer ? ".close-menu" : ".mobile")?.focus();
-    return;
-  }
+  if (cmd === "menu") return sectionMenu();
   if (cmd === "login") return login();
   if (cmd === "biologin") {
     await biometricLogin(modal.querySelector("[name=username]").value);
+    loadFilters();
     await db.rememberSession();
     close();
     elapsed = Date.now();
     return render();
   }
   if (cmd === "tab") {
-    activeTab = k;
-    resetFilters();
-    loadFilters();
-    return render();
+    location.hash = route() + "/" + k;
+    return;
   }
   if (cmd === "more") {
     limit += 100;
@@ -1231,16 +1257,25 @@ document.addEventListener("click", async (e) => {
     fail(err);
   }
 });
+function sessionExpired() {
+  return (
+    !!db.user &&
+    db.state.prefs.autoLock !== false &&
+    Date.now() - elapsed >= Number(db.state.prefs.timeout) * 60000
+  );
+}
+window.addEventListener("pageshow", () => {
+  if (sessionExpired()) lockApp();
+});
 for (const ev of ["pointerdown", "keydown"])
   document.addEventListener(
     ev,
-    () => {
-      if (
-        db.user &&
-        db.state.prefs.autoLock !== false &&
-        Date.now() - elapsed > Number(db.state.prefs.timeout) * 60000
-      ) {
+    (event) => {
+      if (sessionExpired()) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
         lockApp();
+        return;
       }
       elapsed = Date.now();
       db.touchSession();
@@ -1252,7 +1287,11 @@ window.addEventListener("beforeinstallprompt", (e) => {
   installedPrompt = e;
 });
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden && db.user && db.state.prefs.lockHidden) lockApp();
+  if (
+    db.user &&
+    (document.hidden ? db.state.prefs.lockHidden : sessionExpired())
+  )
+    lockApp();
 });
 setInterval(async () => {
   if (!db.user) return;
@@ -1277,7 +1316,7 @@ if (
 ) {
   const launch = document.createElement("section");
   launch.className = "launch-screen";
-  launch.innerHTML = `<img src="./assets/icon-192.png" alt=""><div><h1>eGrama</h1><small>${title(locationCaption)}</small></div><button type="button">${title("Enter workspace|වැඩබිමට පිවිසෙන්න")}</button>`;
+  launch.innerHTML = `<img src="./assets/icon-192.png" alt=""><div><h1>eGrama</h1><small>${title("Grama Niladhari workspace|ග්‍රාම නිලධාරී වැඩබිම")}</small></div><button type="button">${title("Enter workspace|වැඩබිමට පිවිසෙන්න")}</button>`;
   document.body.append(launch);
   launch.querySelector("button").onclick = () => launch.remove();
   setTimeout(() => launch.remove(), 3500);

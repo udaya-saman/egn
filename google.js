@@ -1,18 +1,25 @@
 import { parseRows } from "./registry.js";
-export { parseRows };
-import { state, change } from "./store.js";
-let generation = 0;
+import { state, change, guardSession } from "./store.js";
+let generation = 0,
+  pending = new AbortController();
 let token = "",
   expires = 0,
   script;
 export const connected = () => !!token && Date.now() < expires;
 export function disconnect() {
   generation++;
+  pending.abort();
+  pending = new AbortController();
   const previous = token;
   token = "";
   expires = 0;
-  if (previous && window.google)
-    google.accounts.oauth2.revoke(previous, () => {});
+  if (previous) {
+    try {
+      window.google?.accounts?.oauth2?.revoke(previous, () => {});
+    } catch {
+      /* Local sign-out has already completed. */
+    }
+  }
 }
 export async function connect() {
   const loginGeneration = generation,
@@ -36,6 +43,8 @@ export async function connect() {
     });
     await script;
   }
+  if (loginGeneration !== generation)
+    throw Error("Session expired|සැසිය අවසන් වී ඇත");
   return new Promise((ok, no) =>
     google.accounts.oauth2
       .initTokenClient({
@@ -65,12 +74,15 @@ async function api(path, init = {}) {
     throw Error(
       "Sign in to Google to continue.|ඉදිරියට යාමට Google වෙත පිවිසෙන්න.",
     );
+  const signal = pending.signal,
+    sessionToken = token;
   const r = await fetch(path, {
+    signal,
     ...init,
     headers: { Authorization: "Bearer " + token, ...init.headers },
   });
   if (!r.ok) {
-    if (r.status === 401) {
+    if (r.status === 401 && token === sessionToken && !signal.aborted) {
       token = "";
       expires = 0;
     }
@@ -81,10 +93,49 @@ async function api(path, init = {}) {
         r.status,
     );
   }
-  return r.json();
+  const data = await r.json();
+  if (signal.aborted || token !== sessionToken)
+    throw Error("Session expired|සැසිය අවසන් වී ඇත");
+  return data;
+}
+export function registryImport(source) {
+  const { number, pcode, secretariat, division } = state.profile;
+  const { sheetId, range } = state.prefs;
+  const checkSession = guardSession();
+  const ready = (workspace) => {
+    checkSession();
+    const profile = workspace.profile;
+    if (
+      profile.number !== number ||
+      profile.pcode !== pcode ||
+      profile.secretariat !== secretariat ||
+      profile.division !== division ||
+      (source === "Google Sheets" &&
+        (workspace.prefs.sheetId !== sheetId ||
+          workspace.prefs.range !== range))
+    )
+      throw Error(
+        "Division or sheet changed. Refresh again.|වසම හෝ පත්‍රය වෙනස් විය. නැවත යාවත්කාලීන කරන්න.",
+      );
+  };
+  return (values) => {
+    ready(state);
+    const rows = parseRows(values, number, pcode);
+    return {
+      count: rows.length,
+      save: () =>
+        change((workspace) => {
+          ready(workspace);
+          workspace.registry = rows;
+          workspace.prefs.registrySource = source;
+          workspace.prefs.lastSync = new Date().toISOString();
+        }),
+    };
+  };
 }
 export async function fetchRegistry() {
   const { sheetId, range } = state.prefs;
+  const prepare = registryImport("Google Sheets");
   if (!/^[\w-]+$/.test(sheetId || ""))
     throw Error(
       "Set the private spreadsheet ID in Settings|සැකසුම් තුළ පෞද්ගලික පත්‍ර ID එක ඇතුළත් කරන්න",
@@ -95,7 +146,7 @@ export async function fetchRegistry() {
       "/values/" +
       encodeURIComponent(range || "Electors!A:Z"),
   );
-  return parseRows(r.values, state.profile.number, state.profile.pcode);
+  return prepare(r.values);
 }
 export async function driveSave(packet) {
   const name = "eGrama-" + new Date().toISOString() + ".json";
@@ -143,11 +194,4 @@ export function scheduled(last, freq) {
   return (
     days && (!last || Date.now() - new Date(last).getTime() >= days * 86400000)
   );
-}
-export function saveRows(rows, source = "Google Sheets") {
-  return change((s) => {
-    s.registry = rows;
-    s.prefs.registrySource = source;
-    s.prefs.lastSync = new Date().toISOString();
-  });
 }

@@ -8,7 +8,7 @@ Serve the repository with `python3 -m http.server 3000` and open localhost on po
 
 ## Field desk and service requests
 
-The Field desk brings due tasks and service follow-ups into one queue, using the Sri Lankan calendar date. Use the bottom navigation on a phone, or press **/** to find a section by its English or Sinhala name.
+The Field desk brings due tasks and service follow-ups into one queue, using the Sri Lankan calendar date. Use the top navigation on a desktop or the bottom navigation on a phone. **All sections** (mobile **Menu**) opens the full directory. The desk links directly to residents and open work. Appearance settings offer four text sizes. Press **/** to find a section by its English or Sinhala name.
 
 Create a service request from the desk or an existing resident. Record the date received, applicant or project, site, office reference and follow-up date. Each entry has its own local tracking number. Record visits, findings, referrals, receiving offices and outcomes in its dated history. A backdated activity preserves the current stage and follow-up. Closing a request removes it from the open queue. The new register participates in encrypted local and Drive backups, selective restore and report exports. Older workspaces open with an empty request register.
 
@@ -40,7 +40,7 @@ The app works locally without a Google account. The deployment contains no elect
 
 1. In the office's Google Cloud project enable the **Google Sheets API** and **Google Drive API**, configure the OAuth consent screen and authorized users, and create a Web application OAuth client. Register the exact web origin, for this deployment `https://udaya-saman.github.io`. Google origin rules exclude the project path. For development use the localhost origin and port.
 2. In Settings → Google services enter the **public web client ID**, spreadsheet ID, worksheet range and sync frequency. Save, reopen the settings and sign in. Never enter a client secret. Grant the operator read access to the private spreadsheet. The app requests Sheets read-only access and Drive application-data access.
-3. Use a header row with **electorID**, **fullName** and **divisionNumber**. An optional pcode column adds a second match when the workspace was selected from the directory. Optional fields include nameSinhala, address, gender, dateOfBirth, age, nic and phone. Format identifiers as plain text to preserve leading zeroes. Division numbers must match the configured local number. Scope the worksheet range to the relevant secretariat, since local numbers may recur elsewhere. Duplicate or incomplete electors in the matched division reject the entire update.
+3. Use a header row with **electorID**, **fullName** and **divisionNumber**. When the workspace has a directory P-code and a pcode column is present, only rows with that exact code match. Rows with blank codes are skipped. Optional fields include nameSinhala, address, gender, dateOfBirth, age, nic and phone. Format identifiers as plain text to preserve leading zeroes. Division numbers must match the configured local number. Scope the worksheet range to the relevant secretariat, since local numbers may recur elsewhere. Duplicate or incomplete electors in the matched division reject the entire update.
 4. Use Electoral register → Update data and confirm the matching count. Make electoral edits in the Sheet. Automatic sync skips empty matches. Drive backups store encrypted files in the signed-in account's private app-data folder. Sign-in tokens remain in memory.
 5. Scheduled sync, backup and reminders run while the app is open and unlocked, subject to browser scheduling. Mobile operating systems can suspend inactive apps. Background delivery after the app closes requires a separate notification service.
 
@@ -68,4 +68,5 @@ The browser suites use disposable Chromium contexts and synthetic records. Insta
 python tests/field_workflows.py
 python tests/sync_and_access.py
 python tests/service_requests.py
+python tests/navigation_and_recovery.py
 ```

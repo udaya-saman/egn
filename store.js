@@ -201,11 +201,19 @@ export function lock() {
   envelope = null;
   state = defaults();
 }
+// Long-running reads and form actions must finish in the session that started them.
+export function guardSession() {
+  const initialKey = key;
+  return () => {
+    if (!initialKey || key !== initialKey)
+      throw Error("Workspace locked|වැඩබිම අගුළු දමා ඇත");
+  };
+}
 let queue = Promise.resolve();
 export function change(edit, accountsEdit) {
+  const checkSession = guardSession();
   const run = async () => {
-    if (!key || !envelope)
-      throw Error("Unlock the workspace|වැඩබිම විවෘත කරන්න");
+    checkSession();
     const old = envelope,
       active = user,
       oldKey = key,
@@ -250,9 +258,28 @@ export const rawKey = async () =>
 // A tab may retain an unlock capability across reloads if the user opts in.
 // An inactivity expiry and the explicit Lock action both invalidate the token.
 const sessionName = "eGrama-tab-session";
+function tabSession() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(sessionName));
+    if (
+      saved &&
+      typeof saved.token === "string" &&
+      Number.isFinite(saved.until)
+    )
+      return saved;
+  } catch {
+    /* A partial or outdated tab entry cannot resume a session. */
+  }
+  sessionStorage.removeItem(sessionName);
+  return null;
+}
+let sessionGeneration = 0;
 export async function rememberSession() {
+  const activeKey = key,
+    account = user,
+    generation = ++sessionGeneration;
   if (!key || !state.prefs.remember) {
-    sessionStorage.removeItem(sessionName);
+    await forgetSession();
     return;
   }
   const sessionKey = await crypto.subtle.generateKey(
@@ -260,10 +287,13 @@ export async function rememberSession() {
     true,
     ["encrypt", "decrypt"],
   );
-  const encrypted = await seal(sessionKey, await rawKey());
+  const encrypted = await seal(
+    sessionKey,
+    b64(await crypto.subtle.exportKey("raw", activeKey)),
+  );
   const db = await dbPromise,
     token = crypto.randomUUID(),
-    accountId = user.id;
+    accountId = account.id;
   const nonextractable = await crypto.subtle.importKey(
     "raw",
     await crypto.subtle.exportKey("raw", sessionKey),
@@ -271,10 +301,11 @@ export async function rememberSession() {
     false,
     ["decrypt"],
   );
+  if (key !== activeKey || generation !== sessionGeneration) return;
   const tx = db.transaction("vault", "readwrite"),
     store = tx.objectStore("vault");
   store.put(
-    { key: nonextractable, accountId, version: user.sessionVersion || 0 },
+    { key: nonextractable, accountId, version: account.sessionVersion || 0 },
     "session:" + token,
   );
   const old = sessionStorage.getItem(sessionName);
@@ -287,6 +318,12 @@ export async function rememberSession() {
     tx.oncomplete = ok;
     tx.onabort = () => no(tx.error);
   });
+  if (key !== activeKey || generation !== sessionGeneration) {
+    db.transaction("vault", "readwrite")
+      .objectStore("vault")
+      .delete("session:" + token);
+    return;
+  }
   sessionStorage.setItem(
     sessionName,
     JSON.stringify({
@@ -301,9 +338,9 @@ export async function rememberSession() {
   );
 }
 export function touchSession() {
-  const stored = sessionStorage.getItem(sessionName);
-  if (stored && user) {
-    const s = JSON.parse(stored);
+  if (!user) return;
+  const s = tabSession();
+  if (s) {
     s.until =
       Date.now() +
       (state.prefs.autoLock === false
@@ -313,17 +350,18 @@ export function touchSession() {
   }
 }
 export async function forgetSession() {
-  const stored = sessionStorage.getItem(sessionName);
+  ++sessionGeneration;
+  const stored = tabSession();
   sessionStorage.removeItem(sessionName);
   if (stored) {
     const db = await dbPromise;
     db.transaction("vault", "readwrite")
       .objectStore("vault")
-      .delete("session:" + JSON.parse(stored).token);
+      .delete("session:" + stored.token);
   }
 }
 export async function resumeSession() {
-  const s = JSON.parse(sessionStorage.getItem(sessionName) || "null");
+  const s = tabSession();
   if (!s) return;
   try {
     if (s.until <= Date.now()) return await forgetSession();
